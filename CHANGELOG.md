@@ -6,6 +6,197 @@
 `1.1.0`–`1.6.4` 的内部编号，公开发布时已重置 —— 那些编号不对应任何公开版本，
 仅作为开发记录留在文末的「内部迭代历史」中。
 
+> **Fork 说明**：`1.1.4` 起为 CuillaUI 在 NEETnina 原版基础上的 fork 改造。
+> 原作者 NEETnina 的原始版本记录在 [NEETnina/dsh-model-master](https://github.com/NEETnina/dsh-model-master)。
+> 完整改造清单见 [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md#fork-改造记录cuilla-ui-fork)。
+
+## [1.3.3] — 2026-12-16
+
+**修复右键菜单打不开**：关闭菜单的 effect 里注册了 `document.addEventListener('contextmenu', close)`
+—— 右键卡片时 `onContextMenu` 先设 `setContextMenu({...})`，事件冒泡到 document 时
+`close` 又设 `setContextMenu(null)`，React 批量处理后后者覆盖前者，菜单永远打不开。
+
+删除 `contextmenu` 监听，只保留 `mousedown`（点击外部关闭）。右键另一个卡片时
+`onContextMenu` 直接更新菜单位置和数据，不会被关闭。
+
+## [1.3.2] — 2026-12-16
+
+**修复右键菜单不可见**：此前右键菜单渲染在模态内部，被 `.dmm-modal` 的
+`animation: dmmScaleIn ... both`（保留 `transform: scale(1)`）和 `overflow: hidden`
+双重裁剪 —— `position: fixed` 子元素在 transformed 父元素内会相对父元素定位，
+菜单被裁到模态外不可见。
+
+改为 `createPortal(Fragment(backdrop+modal, contextMenu), document.body)`：
+右键菜单和模态在同一个 portal 的 Fragment 内，菜单逃出模态的 transform/overflow
+嵌套，直接渲染到 body 上。
+
+## [1.3.1] — 2026-12-16
+
+**测速不通的模型自动折叠**：测速失败（`success === false`，包括超时/不可达/403/无密钥/空响应等）
+的模型在列表中默认折叠隐藏，列表上方显示折叠横幅「测速不通的模型已折叠 · 显示 N 个不通模型」，
+点击可展开查看，展开后可再次折叠。
+
+### 实现
+
+- `showFailedModels` state（默认 `false` = 折叠），`failedCount` useMemo 计数
+- `filteredModels` 里 `!showFailedModels` 时过滤 `bench.success === false` 的条目
+- `.dmm-failed-banner` 横幅：品牌软底 + 弹簧入场，与 ViNote 风格一致
+- `prefers-reduced-motion` 下禁用横幅动画
+
+## [1.3.0] — 2026-12-16
+
+**右键上下文菜单**：右键模型卡片可隐藏/恢复单个模型，右键分组标签可隐藏/恢复整个分组。
+
+### 功能
+
+- **右键模型卡片** → 弹出上下文菜单：「隐藏此模型」/「恢复此模型」（已隐藏时切换为恢复）
+- **右键分组标签** → 弹出上下文菜单：「隐藏此分组」/「恢复此分组」
+- 隐藏列表通过 `localStorage` 持久化（`dsh_model_master_hidden_models` / `dsh_model_master_hidden_groups`），重启 DSH 后保留
+- 隐藏的分组在标签条中不显示，隐藏的模型在列表中不显示
+- 点击菜单外部或按右键自动关闭菜单
+- 菜单样式：瓷卡 + 阴影 + 弹簧入场，与 ViNote 风格一致
+- `prefers-reduced-motion` 下禁用菜单动画
+
+### 新增
+
+- `contextMenu` / `hiddenModels` / `hiddenGroups` 三个 state
+- `HIDDEN_MODELS_KEY` / `HIDDEN_GROUPS_KEY` localStorage 键
+- `allModelEntries` useMemo 增加隐藏过滤依赖
+- 标签条 `groups.filter(g => !hiddenGroups.has(g.id))` 过滤
+- `.dmm-context-menu` / `.dmm-context-item` / `.dmm-context-sep` CSS 规则
+- I18N 键：`ctxDeleteModel` / `ctxRestoreModel` / `ctxDeleteGroup` / `ctxRestoreGroup`
+
+## [1.2.6] — 2026-12-16
+
+标题栏留空高度从 48px 调整为 **42px**（用户实测值，全部 5 处同步）。
+
+## [1.2.5] — 2026-12-16
+
+标题栏留空高度从 68px 调整为 **48px**（用户实测值，全部 5 处同步）。
+
+## [1.2.4] — 2026-12-16
+
+**标题栏留空修正**：系统 DPI 实测 100%（CSS px = 物理 px），原生标题栏实测高
+67px（caption 按钮底 103 − 窗口顶 36），此前只留 36px —— 头部右侧按钮
+（检查更新/TOP100/主题/语言/关闭）正好撞进原生最小化/最大化/关闭的下半截。
+`--dmm-titlebar-h` 全部 5 处（深浅主题定义、padding-top、帽檐高度、窄屏回退）
+统一改为 **68px**（含 1px 余量）。
+
+## [1.2.3] — 2026-12-16
+
+页脚在「⏎ 选用模型」与「Esc 关闭」之间显示版本号 `v1.2.3`：
+新增 `PLUGIN_VERSION` 常量（client.js），样式为低调灰 + 等宽数字（`.dmm-footer-version`）。
+
+## [1.2.2] — 2026-12-16
+
+TOP100 按钮从琥珀色改为与「检查更新」**同款低调次级样式**：透明底 + 主题灰描边 +
+灰文字，hover 提亮；榜单激活态保留品牌软色区分。删除浅色主题里针对旧琥珀色的
+三块覆盖死代码。
+
+## [1.2.1] — 2026-12-16
+
+标签条的前进/后退按钮从**反相浮片**改为**跟随主题同色**：浅色主题白底深字、
+深色主题墨底浅字，与标签条融为一体。颜色全部走主题令牌（`--dmm-bg-surface` 等），
+删除浅色主题的硬编码覆盖块；hover 加 `scale(1.06)` 弹簧微弹。
+
+## [1.2.0] — 2026-12-16
+
+移除头部 **logo 图标**与**作者致谢块**（B站头像 + GitHub 点星按钮）：
+头部左侧现在只剩标题与渠道/模型计数。同步清理死代码 —— `AUTHOR_AVATAR`（内联
+base64 头像）、`AUTHOR_BILI_URL`、`AUTHOR_REPO_URL` 三个常量，`.dmm-author` /
+`.dmm-avatar-link` / `.dmm-avatar-img` / `.dmm-star-btn` 整套 CSS 规则，
+`.dmm-header-icon` 孤儿规则。15 语言词典里的 authorLabel / authorStarTip 键
+保留未动（惰性无害）。
+
+## [1.1.9] — 2026-12-16
+
+遮罩顶部加**同色帽檐**：`padding-top: 36px` 留出的缝隙此前露出深色遮罩
+（`rgba(23,26,33,0.45)`+模糊，实测 ≈ `#81858C`），夹在白色原生标题栏和白色模态之间，
+肉眼就是一条深灰带。新增 `.dmm-backdrop::before` 白色帽檐盖住缝隙，
+深色主题下帽檐为 `#0e1014`；遮罩渲染时挂 `data-theme` 供帽檐取色。
+
+## [1.1.8] — 2026-12-16
+
+浅色模态底色从 `#f4f5f7`（瓷白灰）改为 `#ffffff`（纯白），与 DSH 原生标题栏无缝衔接；
+移除顶部白色阴影（底色匹配后不再需要分隔）。
+
+## [1.1.7] — 2026-12-16
+
+模态顶部阴影从石墨色改为白色，尝试匹配 DSH 原生标题栏配色。
+
+## [1.1.6] — 2026-12-16
+
+**模态顶部让出原生标题栏**：DSH 桌面端用 `titleBarStyle: hidden` 模式，原生最小化/最大化/
+关闭按钮叠在网页内容上方。模态不再全幅铺满，顶部留出 36px 给原生标题栏，按钮保持原样。
+
+### 改造内容
+
+- `.dmm-backdrop`：`padding: 0` → `padding-top: var(--dmm-titlebar-h, 36px)`，模态从标题栏下方开始。
+- `.dmm-modal`：移除 `height: 100%`，由 backdrop 的 flex stretch 自动填充留空后的区域。
+- 模态顶部加 `box-shadow: 0 -4px 12px -4px` 微阴影，与原生标题栏产生层次分离。
+- `--dmm-titlebar-h` 变量在深浅主题块各定义一次，方便按 DSH 实际标题栏高度调整。
+- 窄屏媒体查询同步改为 `padding-top` 而非 `padding: 0`。
+
+### 验证
+
+- `node --check` 通过；花括号 236/236 配平。
+- UIA 树确认 DSH 窗口为 `titleBarStyle: hidden` 模式（RootWebArea 从窗口顶部开始，
+  `WinCaptionButtonContainer` 叠在上层），36px 留空可覆盖原生按钮区域。
+
+## [1.1.5] — 2026-12-16
+
+**列表动态化**：模型列表、榜单行、标签条的交互全部对齐 ViNote 动效语言 ——
+弹簧悬浮、交错入场、选中态弹簧过渡、高亮态聚光环。
+
+### 改造内容
+
+- **模型卡片弹簧悬浮**：hover/highlight 态 `translateY(-2px)` 抬升，过渡曲线
+  `cubic-bezier(0.34,1.56,0.64,1)`（过冲弹簧），阴影同步加深。
+- **卡片入场交错动画**：`dmmCardIn` 关键帧（`translateY(8px) scale(0.98)` → 归位），
+  按 `nth-child` 递增 40ms 延迟，列表逐帧浮现。
+- **选中态弹簧过渡**：`.active` 切换时背景/边框/阴影走 0.18s ease，选中态回到原位
+  `translateY(0)` 不与 hover 抬升冲突。
+- **高亮态聚光环**：键盘导航 `.highlighted` 态加品牌色内描边 + 径向聚光（比 hover 更强）。
+- **榜单行同款**：`.dmm-lb-card` 弹簧悬浮 + `dmmCardIn` 交错入场，与模型卡片一致手感。
+- **标签条弹簧**：`.dmm-tab` hover `translateY(-1px)`，过渡走弹簧曲线。
+- **内容区子元素交错**：智能推荐条、搜索横幅、榜单头也走 `dmmCardIn` 入场。
+- **reduced-motion 守护**：所有新动画在 `prefers-reduced-motion: reduce` 下禁用。
+
+### 验证
+
+- `node --check` 通过；样式区无反引号/`${` 污染；花括号 236/236 配平。
+- 本地镜像已同步。
+
+## [1.1.4] — 2026-12-16
+
+**界面皮肤改造**：按 ViNote 2.0（`D:\Programs\agent-skill\ViNote`）的
+「Porcelain & Prism」设计语言重写 `client.js` 的整套 `STYLES` —— 只换视觉令牌，
+**全部 `.dmm-*` 类名、DOM 结构与功能逻辑零变更**。
+
+### 改造内容
+
+- **配色令牌**：白天=冷瓷白画布（paper `#f4f5f7` / 白瓷卡 `#ffffff` / 石墨墨 `#171a21`），
+  夜晚=同角色夜值（paper `#0e1014` / card `#15181e` / ink `#e8ebf1`），品牌色改为钴蓝
+  （白天 `#2f5fe3` / 夜晚 `#7095ff`），替换原来的 zinc 灰阶 + 天蓝。
+- **棱镜光谱**：模态顶部 2px 光谱细线、选中标签的光谱下划线（`--dmm-spectrum` 令牌，
+  转录蓝→检索靛→对话紫→导出粉→卡片琥珀→地图青），缓慢漂移。
+- **色相系统**：榜单入口与金牌=卡片琥珀 `#d8932a`、推理标签=对话紫 `#7467e6`、
+  警告=琥珀 `#cc8a12`、成功/危险走 ViNote 绿红相。
+- **表面与阴影**：卡片/榜单行改为白瓷卡 + ViNote 双层柔影（`0 1px 2px` + `0 10px 26px -18px`），
+  悬浮抬升；头部/工具栏为半透明玻璃横条；内容区加极淡圆点网格肌理。
+- **按钮物理**：全部按钮换弹簧曲线（hover `translateY(-1px)`、active `scale(0.96)`，
+  `cubic-bezier(0.34,1.56,0.64,1)`），主行动按钮=钴蓝渐变胶囊，次级=瓷卡内描边。
+- **圆角体系**：按钮 8–13px、卡片 12px、菜单 12px、toast 12px（原 4–6px 直角风）。
+- **细节**：搜索框聚焦品牌色光晕环、`kbd` 键帽瓷卡化、空态图标呼吸晕圈、
+  滚动条 10px 半透明胶囊、toast 弹簧入场；尊重 `prefers-reduced-motion`。
+
+### 验证
+
+- `node --check client.js` 通过；样式区无反引号/`${` 污染（模板字面量安全）。
+- 类名覆盖校验：旧 CSS 的 **103 个 `.dmm-*` 类名 0 缺失**；花括号 216/216 配平。
+- 本 checkout 无 `tests/` 目录（未入库），原 25 项冒烟测试无法在此运行；
+  部署侧（本地镜像）照常生效，`ensureStyles()` 原地更新机制不变。
+
 ## [1.1.2] — 2026-10-30
 
 修一个真实环境下的失效：**检查更新显示「无法确认是否有新版本 · 404」**，而新版本明明存在。

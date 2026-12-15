@@ -26,6 +26,10 @@ window.__ModuleLoader__.load({
     const exports = module.exports
     const React = require('react')
     const ReactDOM = require('react-dom')
+    // DSH 0.3.0 起客户端运行 React 19：createRoot 从 react-dom 包根移到
+    // react-dom/client 子路径（react-dom 包根只剩 createPortal/flushSync 等）。
+    // 旧写法 ReactDOM.createRoot 在 0.3.0 下为 undefined，launcher 静默挂不上。
+    const ReactDOMClient = require('react-dom/client')
 
     const {
       createElement: h,
@@ -49,6 +53,8 @@ window.__ModuleLoader__.load({
     // Remembers which group the user was last browsing, so reopening the panel
     // lands where they left off instead of resetting to "all".
     var LAST_GROUP_KEY = 'dsh_model_master_last_group'
+    var HIDDEN_MODELS_KEY = 'dsh_model_master_hidden_models'
+    var HIDDEN_GROUPS_KEY = 'dsh_model_master_hidden_groups'
     var LANGUAGES = [
       ['en', 'English'],
       ['zh', '中文'],
@@ -238,15 +244,20 @@ window.__ModuleLoader__.load({
       boardSourceOffline: 'OpenRouter 模型目录（离线，无可用榜单数据）',
       boardSourcePending: '尚无数据 · 等待首次同步（OpenRouter 模型目录）',
       boardSourceAATip: '打开 Artificial Analysis 官方排行榜 —— 智能/代码/Agent 指数的原始出处，可直接对照本榜单',
-      boardSourceDATip: '打开 Design Arena 官方排行榜 —— Elo 盲测分的原始出处'
+      boardSourceDATip: '打开 Design Arena 官方排行榜 —— Elo 盲测分的原始出处',
+      ctxDeleteModel: '隐藏此模型',
+      ctxRestoreModel: '恢复此模型',
+      ctxDeleteGroup: '隐藏此分组',
+      ctxRestoreGroup: '恢复此分组',
+      ctxHidden: '已隐藏',
+      ctxEmpty: '右键模型卡片或分组标签可隐藏/恢复',
+      failedHidden: '测速不通的模型已折叠',
+      failedShow: '显示 {0} 个不通模型',
+      failedHide: '折叠不通模型'
     }
 
-    // The author's avatar, inlined as a data URI: the header must not make a
-    // network request, and Bilibili's CDN refuses hot-linked images anyway.
-    var AUTHOR_AVATAR =
-      'data:image/jpeg;base64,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'
-    var AUTHOR_BILI_URL = 'https://space.bilibili.com/3747570931207293'
-    var AUTHOR_REPO_URL = 'https://github.com/NEETnina/dsh-model-master'
+    // 插件版本号：显示在面板页脚，与 package.json 的 version 保持一致
+    var PLUGIN_VERSION = '1.3.3'
 
     var I18N = { zh: I18N_ZH }
 
@@ -2345,6 +2356,14 @@ window.__ModuleLoader__.load({
 
     // ── Styles (Scoped CSS injected into head once) ──────────────────────────
     const STYLES = `
+      /* ═══════════════════════════════════════════════════════════════════
+         dsh-model-master · 「Porcelain & Prism」界面皮肤
+         移植自 ViNote 2.0 的设计语言：冷瓷白画布 + 石墨墨色保持安静，
+         钴蓝品牌色只留给焦点与选中；每种知识形态各持棱镜的一个 muted 色相。
+         全部类名与布局契约保持不变，只替换视觉令牌（圆角/阴影/动效/配色）。
+         ═══════════════════════════════════════════════════════════════════ */
+
+      /* ── 宿主工具行上的触发按钮（模态变量域之外，用字面色） ── */
       .dmm-seat-container {
         display: inline-flex;
         align-items: center;
@@ -2358,29 +2377,29 @@ window.__ModuleLoader__.load({
         gap: 6px;
         height: 28px;
         padding: 0 9px;
-        border-radius: 6px;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        background: rgba(255, 255, 255, 0.03);
-        color: #d4d4d8;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.05);
+        color: #d4d8e0;
         font-size: 13px;
         font-weight: 500;
         cursor: pointer;
-        transition: all 0.14s ease;
+        transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
         outline: none;
         user-select: none;
       }
       .dmm-trigger-btn:hover {
-        background: rgba(255, 255, 255, 0.07);
-        border-color: rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.09);
+        border-color: rgba(255, 255, 255, 0.2);
         color: #ffffff;
       }
       .dmm-trigger-btn:active {
-        transform: scale(0.98);
+        transform: scale(0.96);
       }
       .dmm-trigger-icon {
         width: 13px;
         height: 13px;
-        color: #38bdf8;
+        color: #4f86f7; /* 钴蓝 sky：品牌色的亮档 */
         flex-shrink: 0;
       }
       .dmm-trigger-name {
@@ -2394,151 +2413,174 @@ window.__ModuleLoader__.load({
       .dmm-trigger-pill {
         display: inline-flex;
         align-items: center;
-        padding: 1px 5px;
-        border-radius: 4px;
+        padding: 1px 6px;
+        border-radius: 6px;
         font-size: 11px;
-        font-weight: 500;
+        font-weight: 600;
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         font-variant-numeric: tabular-nums;
-        background: rgba(16, 185, 129, 0.12);
-        border: 1px solid rgba(16, 185, 129, 0.25);
-        color: #34d399;
+        background: rgba(31, 154, 87, 0.14); /* success 绿相 */
+        border: 1px solid rgba(31, 154, 87, 0.28);
+        color: #3bbf74;
       }
       .dmm-trigger-effort {
         display: inline-flex;
         align-items: center;
         padding: 1px 6px;
-        border-radius: 4px;
+        border-radius: 6px;
         font-size: 12px;
         font-weight: 600;
         /* Fixed accent — the trigger lives on the host UI, outside the
-           modal's CSS variable scope */
-        color: #38bdf8;
-        background: rgba(56, 189, 248, 0.1);
-        border: 1px solid rgba(56, 189, 248, 0.25);
+           modal's CSS variable scope（字面钴蓝，不随主题变量走） */
+        color: #4f86f7;
+        background: rgba(79, 134, 247, 0.12);
+        border: 1px solid rgba(79, 134, 247, 0.28);
       }
       .dmm-trigger-chevron {
         width: 12px;
         height: 12px;
-        color: #71717a;
+        color: #8a91a0;
         margin-left: 1px;
         flex-shrink: 0;
       }
 
+      /* ── 遮罩：瓷白雾面，顶部留出 DSH 原生标题栏 ── */
       .dmm-backdrop {
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.65);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
+        background: rgba(23, 26, 33, 0.45);
+        backdrop-filter: blur(22px) saturate(1.5);
+        -webkit-backdrop-filter: blur(22px) saturate(1.5);
         z-index: 99999;
         display: flex;
         align-items: stretch;
         justify-content: stretch;
-        padding: 0;
-        animation: dmmFadeIn 0.15s ease-out;
+        /* 留出 DSH 原生标题栏高度（titleBarStyle: hidden 模式下原生按钮叠在网页上） */
+        padding-top: var(--dmm-titlebar-h, 42px);
+        animation: dmmFadeIn 0.18s ease-out;
       }
+      /* 帽檐：盖住顶部缝隙，颜色跟原生标题栏（浅=纯白，深=夜墨），缝隙不再露深色 */
+      .dmm-backdrop::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--dmm-titlebar-h, 42px);
+        background: var(--dmm-cap-bg, #ffffff);
+      }
+      .dmm-backdrop[data-theme="dark"] { --dmm-cap-bg: #0e1014; }
       @keyframes dmmFadeIn {
         from { opacity: 0; }
         to { opacity: 1; }
       }
       @keyframes dmmScaleIn {
-        from { opacity: 0; transform: scale(0.98) translateY(-4px); }
+        from { opacity: 0; transform: scale(0.985) translateY(-6px); }
         to { opacity: 1; transform: scale(1) translateY(0); }
       }
 
-      /* ── Themes: Precision Palettes ── */
+      /* ── 主题令牌：Precision Palettes × Porcelain & Prism ──
+         白天=冷瓷白（paper #f4f5f7 / card #ffffff / ink #171a21）；
+         夜晚=同角色换夜值（paper #0e1014 / card #15181e / ink #e8ebf1），
+         切换由 .dmm-modal[data-theme] 驱动，首帧前写好避免白闪。 */
       .dmm-modal,
       .dmm-modal[data-theme="dark"] {
-        --dmm-bg-modal: rgba(17, 18, 21, 0.86);
-        --dmm-bg-header: rgba(17, 18, 21, 0.62);
-        --dmm-bg-toolbar: rgba(17, 18, 21, 0.62);
-        --dmm-bg-surface: #181a20;
-        --dmm-bg-surface-hover: #20232b;
-        --dmm-bg-active: rgba(56, 189, 248, 0.08);
-        --dmm-border: rgba(255, 255, 255, 0.07);
-        --dmm-border-hover: rgba(255, 255, 255, 0.15);
-        --dmm-border-active: rgba(56, 189, 248, 0.45);
-        --dmm-text-title: #f4f4f5;
-        --dmm-text-body: #a1a1aa;
-        --dmm-text-muted: #71717a;
-        --dmm-accent: #38bdf8;
-        --dmm-accent-hover: #0ea5e9;
-        --dmm-accent-text: #09090b;
-        --dmm-accent-soft-bg: rgba(56, 189, 248, 0.08);
-        --dmm-accent-soft-border: rgba(56, 189, 248, 0.28);
-        --dmm-scrollbar-thumb: rgba(255, 255, 255, 0.3);
-        --dmm-scrollbar-thumb-hover: rgba(255, 255, 255, 0.5);
+        --dmm-bg-modal: #0e1014;
+        --dmm-bg-header: rgba(21, 24, 30, 0.72);
+        --dmm-bg-toolbar: rgba(21, 24, 30, 0.72);
+        --dmm-bg-surface: #15181e;
+        --dmm-bg-surface-hover: #1c2028;
+        --dmm-bg-active: rgba(112, 149, 255, 0.1);
+        --dmm-border: #252932;
+        --dmm-border-hover: #333947;
+        --dmm-border-active: rgba(112, 149, 255, 0.55);
+        --dmm-text-title: #e8ebf1;
+        --dmm-text-body: #b3b9c5;
+        --dmm-text-muted: #868d9b;
+        --dmm-accent: #7095ff;
+        --dmm-accent-hover: #8fb2ff;
+        --dmm-accent-text: #0e1014;
+        --dmm-accent-soft-bg: rgba(112, 149, 255, 0.1);
+        --dmm-accent-soft-border: rgba(112, 149, 255, 0.3);
+        --dmm-scrollbar-thumb: rgba(255, 255, 255, 0.14);
+        --dmm-scrollbar-thumb-hover: rgba(255, 255, 255, 0.26);
+        /* DSH 原生标题栏高度（实测 67px：caption 按钮底 103 − 窗口顶 36，100% DPI；
+           留 68px 含 1px 余量，避免头部右侧按钮与原生最小化/最大化/关闭重叠） */
+        --dmm-titlebar-h: 42px;
+        /* 棱镜光谱：转录蓝 → 检索靛 → 对话紫 → 导出粉 → 卡片琥珀 → 地图青 */
+        --dmm-spectrum: linear-gradient(90deg, #5aa6ec 0%, #7189ff 22%, #9488f2 44%, #e57ea5 64%, #e7a947 82%, #35bba5 100%);
       }
       .dmm-modal[data-theme="light"] {
-        --dmm-bg-modal: rgba(255, 255, 255, 0.9);
-        --dmm-bg-header: rgba(250, 250, 250, 0.72);
+        --dmm-bg-modal: #ffffff; /* 纯白：和 DSH 原生标题栏无缝衔接 */
+        --dmm-bg-header: rgba(255, 255, 255, 0.72);
         --dmm-bg-toolbar: rgba(255, 255, 255, 0.72);
-        --dmm-bg-surface: #f4f4f5;
-        --dmm-bg-surface-hover: #e4e4e7;
-        --dmm-bg-active: rgba(37, 99, 235, 0.08);
-        --dmm-border: #e4e4e7;
-        --dmm-border-hover: #d4d4d8;
-        --dmm-border-active: #2563eb;
-        --dmm-text-title: #18181b;
-        --dmm-text-body: #52525b;
-        --dmm-text-muted: #71717a;
-        --dmm-accent: #2563eb;
-        --dmm-accent-hover: #1d4ed8;
+        --dmm-bg-surface: #ffffff;
+        --dmm-bg-surface-hover: #eceef1;
+        --dmm-bg-active: rgba(47, 95, 227, 0.08);
+        --dmm-border: #e2e5ea;
+        --dmm-border-hover: #c9cdd6;
+        --dmm-border-active: #2f5fe3;
+        --dmm-text-title: #171a21;
+        --dmm-text-body: #4a5061;
+        --dmm-text-muted: #858b99;
+        --dmm-accent: #2f5fe3;
+        --dmm-accent-hover: #2449b5;
         --dmm-accent-text: #ffffff;
-        --dmm-accent-soft-bg: rgba(37, 99, 235, 0.07);
-        --dmm-accent-soft-border: rgba(37, 99, 235, 0.3);
-        --dmm-scrollbar-thumb: #b9b9c2;
-        --dmm-scrollbar-thumb-hover: #6e6e78;
+        --dmm-accent-soft-bg: rgba(47, 95, 227, 0.08);
+        --dmm-accent-soft-border: rgba(47, 95, 227, 0.3);
+        --dmm-scrollbar-thumb: rgb(23 26 33 / 0.16);
+        --dmm-scrollbar-thumb-hover: rgb(23 26 33 / 0.3);
+        --dmm-titlebar-h: 42px;
+        --dmm-spectrum: linear-gradient(90deg, #3c8dd8 0%, #4a6cf0 22%, #7467e6 44%, #d4608c 64%, #d8932a 82%, #1f9e8a 100%);
       }
-      /* Light-theme overrides: warm accents (gold/amber/purple) tuned for
-         white backgrounds — the dark-theme hues fail WCAG contrast on light */
-      .dmm-modal[data-theme="light"] .dmm-header-lb-btn {
-        color: #a16207;
-        border-color: rgba(161, 98, 7, 0.35);
-        background: rgba(234, 179, 8, 0.1);
-      }
-      .dmm-modal[data-theme="light"] .dmm-header-lb-btn:hover {
-        color: #854d0e;
-        border-color: rgba(133, 77, 14, 0.55);
-        background: rgba(234, 179, 8, 0.18);
-      }
-      .dmm-modal[data-theme="light"] .dmm-header-lb-btn.active {
-        color: #854d0e;
-        border-color: #a16207;
-        background: rgba(234, 179, 8, 0.22);
-      }
-      .dmm-modal[data-theme="light"] .dmm-rank-1 { color: #a16207; }
+      /* 浅色主题调整：对话紫在白底上要加深才过对比度 */
+      .dmm-modal[data-theme="light"] .dmm-rank-1 { color: #b8861e; }
       .dmm-modal[data-theme="light"] .dmm-lb-stale { color: #b45309; }
       .dmm-modal[data-theme="light"] .dmm-tag-reasoning {
-        color: #7e22ce;
-        background: rgba(126, 34, 206, 0.08);
+        color: #5b4fc9;
+        background: rgba(91, 79, 201, 0.1);
       }
 
+      /* ── 模态外壳：全幅瓷面 + 顶部棱镜光谱细线（ViNote 的光谱签名） ── */
       .dmm-modal {
+        position: relative; /* 顶部光谱线的定位祖先 */
         width: 100%;
         max-width: none;
-        height: 100%;
+        /* height 由 backdrop 的 flex stretch 自动填充（已留出标题栏空间） */
         max-height: none;
         background: var(--dmm-bg-modal);
-        /* The page behind is blurred by .dmm-backdrop; this shell stays nearly opaque on purpose so text reads on any wallpaper */
         backdrop-filter: blur(22px) saturate(1.5);
         -webkit-backdrop-filter: blur(22px) saturate(1.5);
         border: none;
         border-radius: 0;
-        box-shadow: none;
+        box-shadow: none; /* 底色已纯白匹配原生标题栏，无需阴影分隔 */
         display: flex;
         flex-direction: column;
         overflow: hidden;
-        animation: dmmScaleIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+        animation: dmmScaleIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
         color: var(--dmm-text-body);
         letter-spacing: -0.01em;
       }
+      .dmm-modal::before { /* 顶部 2px 光谱线：静止时不打扰，选中/悬浮时苏醒 */
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: var(--dmm-spectrum);
+        background-size: 200% 100%;
+        animation: dmmSpectrumPan 10s ease-in-out infinite alternate;
+        z-index: 5;
+        pointer-events: none;
+      }
+      @keyframes dmmSpectrumPan {
+        from { background-position: 0% 50%; }
+        to { background-position: 100% 50%; }
+      }
 
-      /* Type scale: 10 / 11 / 12 / 13.5 / 15 — five steps, no half-px mush */
-
-      /* ── Modal Header ── */
+      /* ── 模态头部：玻璃横条 ── */
       .dmm-header {
         display: flex;
         align-items: center;
@@ -2546,18 +2588,13 @@ window.__ModuleLoader__.load({
         padding: 12px 16px;
         border-bottom: 1px solid var(--dmm-border);
         background: var(--dmm-bg-header);
+        position: relative;
+        z-index: 2;
       }
       .dmm-header-left {
         display: flex;
         align-items: center;
         gap: 10px;
-      }
-      .dmm-header-icon {
-        width: 16px;
-        height: 16px;
-        margin-right: 2px;
-        color: var(--dmm-accent);
-        flex-shrink: 0;
       }
       .dmm-header-title {
         font-size: 16px;
@@ -2566,6 +2603,7 @@ window.__ModuleLoader__.load({
         display: flex;
         align-items: center;
         gap: 8px;
+        letter-spacing: -0.02em;
       }
       .dmm-header-sub {
         font-size: 12px;
@@ -2578,86 +2616,8 @@ window.__ModuleLoader__.load({
         gap: 10px;
       }
 
-      /* ── Author credits: avatar + "give it a star" ── */
-      .dmm-author {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-shrink: 0;
-      }
-      .dmm-avatar-link {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 26px;
-        height: 26px;
-        border-radius: 50%;
-        overflow: hidden;
-        border: 1px solid var(--dmm-border);
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
-        transition:
-          transform 0.14s ease,
-          border-color 0.14s ease,
-          box-shadow 0.14s ease;
-        flex-shrink: 0;
-      }
-      .dmm-avatar-link:hover {
-        border-color: var(--dmm-accent);
-        box-shadow:
-          0 0 0 1px rgba(255, 255, 255, 0.06) inset,
-          0 0 0 3px var(--dmm-accent-soft-bg);
-        transform: scale(1.08);
-      }
-      .dmm-avatar-img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        display: block;
-        border-radius: 50%;
-      }
-      .dmm-star-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 4px;
-        height: 26px;
-        padding: 0 10px;
-        border-radius: 13px;
-        border: 1px solid transparent;
-        background: linear-gradient(135deg, #3b82f6, #2563eb);
-        color: #fff;
-        font-size: 12.5px;
-        font-weight: 600;
-        line-height: 1;
-        letter-spacing: 0;
-        cursor: pointer;
-        text-decoration: none;
-        white-space: nowrap;
-        box-shadow: 0 1px 2px rgba(37, 99, 235, 0.35);
-        transition: filter 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
-      }
-      .dmm-star-btn:hover {
-        filter: brightness(1.1);
-        transform: translateY(-1px);
-        box-shadow: 0 3px 8px rgba(37, 99, 235, 0.45);
-      }
-      .dmm-star-btn:active {
-        transform: translateY(0);
-        filter: brightness(0.97);
-      }
-      .dmm-star-btn:focus-visible {
-        outline: 2px solid var(--dmm-accent);
-        outline-offset: 2px;
-      }
-      .dmm-star-btn svg {
-        flex-shrink: 0;
-        filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.55));
-      }
 
-      /* ── Update indicator ──
-         Quiet by default: most of the time there is nothing to report, and a
-         permanent badge would train the eye to ignore it. It only takes on
-         colour once a newer release actually exists. */
+      /* ── 更新指示器：默认安静，有新版才上色 ── */
       .dmm-update-btn {
         display: inline-flex;
         align-items: center;
@@ -2670,21 +2630,13 @@ window.__ModuleLoader__.load({
         background: transparent;
         color: var(--dmm-text-muted);
         font-size: 12.5px;
-        font-weight: 600;
+        font-weight: 620;
         line-height: 1;
         cursor: pointer;
         text-decoration: none;
         white-space: nowrap;
-        transition:
-          color 0.14s ease,
-          border-color 0.14s ease,
-          background 0.14s ease;
+        transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
-      /* The label is what makes this discoverable; above a narrow breakpoint it
-         is always shown. Long translations are dropped rather than allowed to
-         squeeze the header — the icon and tooltip still carry the meaning.
-         The badge state keeps its label at every width: the version number is
-         the whole point of it. */
       @media (max-width: 760px) {
         .dmm-update-btn:not(.has-update) {
           padding: 0 6px;
@@ -2713,17 +2665,16 @@ window.__ModuleLoader__.load({
           transform: rotate(360deg);
         }
       }
-      /* The one state worth interrupting for. */
-      .dmm-update-btn.has-update {
+      .dmm-update-btn.has-update { /* 唯一值得打断的状态：钴蓝胶囊 */
         padding: 0 10px;
         color: #fff;
         border-color: transparent;
-        background: linear-gradient(135deg, #3b82f6, #2563eb);
-        box-shadow: 0 1px 2px rgba(37, 99, 235, 0.35);
+        background: linear-gradient(180deg, #4a74ea, #2f5fe3);
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 8px 18px -10px rgb(47 95 227 / 0.6);
       }
       .dmm-update-btn.has-update:hover {
-        filter: brightness(1.1);
-        box-shadow: 0 3px 8px rgba(37, 99, 235, 0.45);
+        transform: translateY(-1px);
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.26), 0 12px 24px -12px rgb(47 95 227 / 0.75);
       }
       @media (prefers-reduced-motion: reduce) {
         .dmm-update-btn.checking svg {
@@ -2731,63 +2682,67 @@ window.__ModuleLoader__.load({
         }
       }
 
-      /* ── Icon button (theme toggle & friends) ── */
+      /* ── 图标按钮（主题切换等） ── */
       .dmm-icon-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
         width: 26px;
         height: 26px;
-        border-radius: 6px;
+        border-radius: 8px;
         border: 1px solid var(--dmm-border);
         background: transparent;
         color: var(--dmm-text-muted);
         cursor: pointer;
-        transition: all 0.12s ease;
+        transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
       .dmm-icon-btn:hover {
         color: var(--dmm-text-title);
         border-color: var(--dmm-border-hover);
         background: var(--dmm-bg-surface);
+        transform: translateY(-1px);
+      }
+      .dmm-icon-btn:active {
+        transform: scale(0.94);
+        transition-duration: 0.12s;
       }
 
-      /* Neutral close affordance — red is reserved for destructive actions */
+      /* 危险操作用红相；中性关闭保持低调 */
       .dmm-close-btn {
         background: transparent;
-        border: 1px solid rgba(239, 68, 68, 0.45);
-        color: #ef4444;
+        border: 1px solid rgba(220, 75, 75, 0.45);
+        color: #dc4b4b;
         font-size: 12px;
         cursor: pointer;
-        padding: 3px 7px;
-        border-radius: 6px;
+        padding: 3px 8px;
+        border-radius: 8px;
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        transition: all 0.12s ease;
+        transition: all 0.14s ease;
       }
       .dmm-close-btn:hover {
-        background: rgba(239, 68, 68, 0.14);
-        color: #dc2626;
-        border-color: rgba(239, 68, 68, 0.85);
+        background: rgba(220, 75, 75, 0.12);
+        color: #ef6b6b;
+        border-color: rgba(220, 75, 75, 0.85);
       }
-      /* Danger styling lives here now (irreversible confirm) */
       .dmm-danger-btn {
         background: transparent;
-        border: 1px solid rgba(239, 68, 68, 0.45);
-        color: #ef4444;
+        border: 1px solid rgba(220, 75, 75, 0.45);
+        color: #dc4b4b;
         font-size: 12px;
         cursor: pointer;
-        padding: 3px 7px;
-        border-radius: 6px;
+        padding: 3px 8px;
+        border-radius: 8px;
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        transition: all 0.12s ease;
+        transition: all 0.14s ease;
       }
       .dmm-danger-btn:hover {
-        background: rgba(239, 68, 68, 0.14);
-        color: #dc2626;
-        border-color: rgba(239, 68, 68, 0.85);
+        background: rgba(220, 75, 75, 0.12);
+        color: #ef6b6b;
+        border-color: rgba(220, 75, 75, 0.85);
       }
       .dmm-kbd {
         font-size: 11px;
@@ -2796,7 +2751,7 @@ window.__ModuleLoader__.load({
         opacity: .85;
       }
 
-      /* ── Toolbar ── */
+      /* ── 工具栏 ── */
       .dmm-toolbar {
         display: flex;
         align-items: center;
@@ -2804,6 +2759,8 @@ window.__ModuleLoader__.load({
         padding: 10px 16px;
         background: var(--dmm-bg-toolbar);
         border-bottom: 1px solid var(--dmm-border);
+        position: relative;
+        z-index: 2;
       }
       .dmm-search-wrap {
         position: relative;
@@ -2815,17 +2772,22 @@ window.__ModuleLoader__.load({
         width: 100%;
         height: 32px;
         padding: 0 28px 0 32px;
-        border-radius: 6px;
+        border-radius: 10px;
         border: 1px solid var(--dmm-border);
         background: var(--dmm-bg-surface);
         color: var(--dmm-text-title);
         font-size: 13px;
         outline: none;
         box-sizing: border-box;
-        transition: border-color 0.14s ease;
+        box-shadow: inset 0 0 0 1px var(--dmm-border), 0 1px 2px rgb(23 26 33 / 0.03);
+        transition: box-shadow 0.16s ease, border-color 0.16s ease;
       }
-      .dmm-search-input:focus {
-        border-color: var(--dmm-border-active);
+      .dmm-search-input:hover {
+        box-shadow: inset 0 0 0 1px var(--dmm-border-hover), 0 1px 2px rgb(23 26 33 / 0.04);
+      }
+      .dmm-search-input:focus { /* 聚焦：品牌色内描边 + 光晕环 */
+        border-color: transparent;
+        box-shadow: inset 0 0 0 1.5px var(--dmm-accent), 0 0 0 4px var(--dmm-accent-soft-bg);
       }
       .dmm-search-input::placeholder {
         color: var(--dmm-text-muted);
@@ -2854,15 +2816,17 @@ window.__ModuleLoader__.load({
         display: flex;
         align-items: center;
         justify-content: center;
+        transition: color 0.14s ease, background 0.14s ease;
       }
       .dmm-search-clear:hover {
         color: var(--dmm-text-title);
+        background: var(--dmm-bg-surface-hover);
       }
 
       .dmm-select-sort {
         height: 32px;
         padding: 0 8px;
-        border-radius: 6px;
+        border-radius: 10px;
         border: 1px solid var(--dmm-border);
         background: var(--dmm-bg-surface);
         color: var(--dmm-text-body);
@@ -2870,6 +2834,7 @@ window.__ModuleLoader__.load({
         outline: none;
         cursor: pointer;
         transition: all 0.14s ease;
+        box-shadow: inset 0 0 0 1px var(--dmm-border);
       }
       .dmm-select-sort:hover {
         border-color: var(--dmm-border-hover);
@@ -2880,51 +2845,51 @@ window.__ModuleLoader__.load({
         color: var(--dmm-text-title);
       }
 
-      /* Probe-mode select reads as a quiet secondary control — the primary
-         accent belongs to the action button, not a mode dropdown */
-
+      /* ── 工具栏动作按钮：次级为瓷卡，主级为钴蓝 ── */
       .dmm-action-btn {
         display: inline-flex;
         align-items: center;
         gap: 5px;
         height: 32px;
         padding: 0 10px;
-        border-radius: 6px;
+        border-radius: 10px;
         font-size: 12px;
-        font-weight: 500;
+        font-weight: 620;
         cursor: pointer;
         border: 1px solid var(--dmm-border);
         background: var(--dmm-bg-surface);
         color: var(--dmm-text-body);
-        transition: all 0.14s ease;
+        transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, border-color 0.16s ease, color 0.16s ease;
         white-space: nowrap;
         user-select: none;
+        box-shadow: inset 0 0 0 1px var(--dmm-border);
       }
       .dmm-action-btn:hover:not(:disabled) {
         background: var(--dmm-bg-surface-hover);
         border-color: var(--dmm-border-hover);
         color: var(--dmm-text-title);
+        transform: translateY(-1px);
       }
       .dmm-action-btn:active:not(:disabled) {
-        transform: scale(0.98);
+        transform: scale(0.96);
+        transition-duration: 0.12s;
       }
       .dmm-action-btn:disabled {
         opacity: .45;
         cursor: not-allowed;
       }
-      /* Primary action — the one accent-filled button in the toolbar */
-      .dmm-btn-primary {
-        background: var(--dmm-accent);
-        border-color: var(--dmm-accent);
+      .dmm-btn-primary { /* 主行动：钴蓝渐变，全工具栏唯一的实色按钮 */
+        background: linear-gradient(180deg, #4a74ea, var(--dmm-accent));
+        border-color: transparent;
         color: var(--dmm-accent-text);
-        font-weight: 600;
+        font-weight: 620;
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 8px 18px -10px color-mix(in oklab, var(--dmm-accent) 65%, transparent);
       }
       .dmm-btn-primary:hover:not(:disabled) {
-        background: var(--dmm-accent-hover);
-        border-color: var(--dmm-accent-hover);
+        background: linear-gradient(180deg, #5c85f2, var(--dmm-accent-hover));
         color: var(--dmm-accent-text);
       }
-      .dmm-btn-smart {
+      .dmm-btn-smart { /* 智能优选：软色相描边按钮 */
         border-color: var(--dmm-accent-soft-border);
         color: var(--dmm-text-title);
       }
@@ -2934,7 +2899,7 @@ window.__ModuleLoader__.load({
         background: var(--dmm-accent-soft-bg);
       }
 
-      /* ── Tabs Bar with Ergonomic Chevrons & Low-Friction Scrollbar ── */
+      /* ── 标签条：胶囊选中 + 光谱下划线 ── */
       .dmm-tabs-wrap {
         position: relative;
         overflow: hidden;
@@ -2949,12 +2914,11 @@ window.__ModuleLoader__.load({
         transform: translateY(-50%);
         width: 24px;
         height: 24px;
-        border-radius: 4px;
-        /* Inverted floating pill — bright on dark theme, dark on light theme,
-           so the chevrons always stand out from the scrolling tab strip */
-        border: 1px solid rgba(255, 255, 255, 0.25);
-        background: rgba(255, 255, 255, 0.92);
-        color: #18181b;
+        border-radius: 8px;
+        /* 同色浮片：跟随主题令牌，浅色=白、深色=墨，与标签条融为一体 */
+        border: 1px solid var(--dmm-border);
+        background: var(--dmm-bg-surface);
+        color: var(--dmm-text-muted);
         font-size: 15px;
         font-weight: 700;
         line-height: 1;
@@ -2963,23 +2927,15 @@ window.__ModuleLoader__.load({
         justify-content: center;
         cursor: pointer;
         z-index: 5;
-        transition: all 0.12s ease;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+        transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
       .dmm-tabs-nav-btn.prev { left: 4px; }
       .dmm-tabs-nav-btn.next { right: 4px; }
       .dmm-tabs-nav-btn:hover {
-        background: #ffffff;
-        border-color: rgba(255, 255, 255, 0.55);
-      }
-      .dmm-modal[data-theme="light"] .dmm-tabs-nav-btn {
-        border-color: rgba(0, 0, 0, 0.35);
-        background: rgba(24, 24, 27, 0.92);
-        color: #fafafa;
-      }
-      .dmm-modal[data-theme="light"] .dmm-tabs-nav-btn:hover {
-        background: #18181b;
-        border-color: rgba(0, 0, 0, 0.6);
+        background: var(--dmm-bg-surface-hover);
+        border-color: var(--dmm-border-hover);
+        color: var(--dmm-text-title);
+        transform: translateY(-50%) scale(1.06);
       }
       .dmm-tabs {
         display: flex;
@@ -2991,9 +2947,6 @@ window.__ModuleLoader__.load({
         scrollbar-width: thin;
         scrollbar-color: var(--dmm-scrollbar-thumb) transparent;
       }
-      /* Horizontal strip: 10px hit area with a ~6px visible pill — slim but
-         grabbable. Brightens when the tab strip is hovered (Fluent-style
-         discoverability), accent-colored while being dragged. */
       .dmm-tabs::-webkit-scrollbar {
         height: 10px;
       }
@@ -3003,31 +2956,32 @@ window.__ModuleLoader__.load({
       .dmm-tabs::-webkit-scrollbar-thumb {
         background: var(--dmm-scrollbar-thumb);
         border-radius: 999px;
-        border: 2px solid transparent;
+        border: 3px solid transparent;
         background-clip: padding-box;
       }
       .dmm-tabs:hover::-webkit-scrollbar-thumb {
         background: var(--dmm-scrollbar-thumb-hover);
-        border: 2px solid transparent;
+        border: 3px solid transparent;
         background-clip: padding-box;
       }
       .dmm-tabs::-webkit-scrollbar-thumb:hover,
       .dmm-tabs::-webkit-scrollbar-thumb:active {
         background: var(--dmm-accent);
-        border: 2px solid transparent;
+        border: 3px solid transparent;
         background-clip: padding-box;
       }
 
       .dmm-tab {
+        position: relative;
         padding: 4px 9px;
-        border-radius: 4px;
+        border-radius: 8px;
         font-size: 13px;
         font-weight: 500;
         cursor: pointer;
         border: 1px solid transparent;
         background: transparent;
         color: var(--dmm-text-muted);
-        transition: all 0.12s ease;
+        transition: color 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease, border-color 0.18s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
         display: inline-flex;
         align-items: center;
         gap: 5px;
@@ -3037,17 +2991,30 @@ window.__ModuleLoader__.load({
       .dmm-tab:hover {
         color: var(--dmm-text-title);
         background: var(--dmm-bg-surface);
+        transform: translateY(-1px);
       }
       .dmm-tab.active {
         color: var(--dmm-accent);
         background: var(--dmm-accent-soft-bg);
         border-color: var(--dmm-accent-soft-border);
-        font-weight: 600;
-        box-shadow: inset 0 -2px 0 var(--dmm-accent);
+        font-weight: 620;
+        transform: translateY(0);
+      }
+      .dmm-tab.active::after { /* 选中态：光谱下划线，棱镜签名 */
+        content: "";
+        position: absolute;
+        left: 9px;
+        right: 9px;
+        bottom: -6px;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--dmm-spectrum);
+        background-size: 200% 100%;
+        animation: dmmSpectrumPan 8s ease-in-out infinite alternate;
       }
       .dmm-tab-badge {
-        padding: 0 4px;
-        border-radius: 4px;
+        padding: 0 5px;
+        border-radius: 999px;
         font-size: 11px;
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         font-variant-numeric: tabular-nums;
@@ -3060,7 +3027,7 @@ window.__ModuleLoader__.load({
         font-weight: 600;
       }
 
-      /* ── Leaderboard entry button (header, grouped with actions) ── */
+      /* ── 头部榜单入口：与检查更新按钮同款低调次级样式 ── */
       .dmm-header-lb-btn {
         display: inline-flex;
         align-items: center;
@@ -3068,25 +3035,28 @@ window.__ModuleLoader__.load({
         height: 26px;
         padding: 0 12px;
         border-radius: 999px;
-        border: 1px solid rgba(234, 179, 8, 0.35);
-        background: rgba(234, 179, 8, 0.08);
-        color: #eab308;
+        border: 1px solid var(--dmm-border);
+        background: transparent;
+        color: var(--dmm-text-muted);
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 620;
         cursor: pointer;
         white-space: nowrap;
-        transition: all 0.12s ease;
+        transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
       .dmm-header-lb-btn:hover {
-        border-color: rgba(234, 179, 8, 0.65);
-        background: rgba(234, 179, 8, 0.14);
+        color: var(--dmm-text-title);
+        border-color: var(--dmm-border-hover);
+        background: var(--dmm-bg-surface);
+        transform: translateY(-1px);
       }
-      .dmm-header-lb-btn.active {
-        background: rgba(234, 179, 8, 0.2);
-        border-color: #eab308;
+      .dmm-header-lb-btn.active { /* 榜单激活时：品牌软色区分 */
+        color: var(--dmm-accent);
+        border-color: var(--dmm-accent-soft-border);
+        background: var(--dmm-accent-soft-bg);
       }
 
-      /* ── Content List & Wide Scrollbar ── */
+      /* ── 内容区：纸面画布 + 白瓷卡片 ── */
       .dmm-content {
         flex: 1;
         overflow-y: auto;
@@ -3094,22 +3064,18 @@ window.__ModuleLoader__.load({
         display: flex;
         flex-direction: column;
         gap: 8px;
-        /* Firefox: full-width themed scrollbar (auto), not the skinny thin one */
+        /* Firefox：全宽主题滚动条 */
         scrollbar-width: auto;
         scrollbar-color: var(--dmm-scrollbar-thumb) transparent;
+        background-image: radial-gradient(rgb(23 26 33 / 0.035) 0.8px, transparent 0.9px); /* 极淡圆点网格：纸面肌理 */
+        background-size: 22px 22px;
       }
-      /* Long lists must SCROLL, not shrink: without this every card gets
-         flex-compressed to its min-content height (~20px) whenever the
-         rendered rows overflow the container — the "cards get tiny when
-         there are many models" bug */
+      /* 长列表必须滚动而不是压缩：没有这条，行多时卡片会被压到 min-content 高度 */
       .dmm-content > * {
         flex-shrink: 0;
       }
-      /* Vertical list: 14px hit area carrying an ~8px visible pill — the
-         transparent-border + background-clip trick documented by Chrome.
-         Comfortable to grab, accent-highlighted while dragging. */
       .dmm-content::-webkit-scrollbar {
-        width: 14px;
+        width: 10px;
       }
       .dmm-content::-webkit-scrollbar-track {
         background: transparent;
@@ -3131,30 +3097,38 @@ window.__ModuleLoader__.load({
         background-clip: padding-box;
       }
 
-      /* ── Search Banner ── */
+      /* 非卡片子元素（智能推荐条、搜索横幅、榜单头）也走交错入场 */
+      .dmm-content > .dmm-smart-strip { animation: dmmCardIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+      .dmm-content > .dmm-search-banner { animation: dmmCardIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both; }
+      .dmm-content > .dmm-lb-header-bar { animation: dmmCardIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+      /* ── 搜索命中横幅 ── */
       .dmm-search-banner {
         display: flex;
         align-items: center;
         justify-content: space-between;
         padding: 6px 12px;
-        border-radius: 6px;
+        border-radius: 10px;
         background: var(--dmm-bg-surface);
         border: 1px solid var(--dmm-border);
         font-size: 12px;
         color: var(--dmm-text-body);
         margin-bottom: 4px;
+        box-shadow: 0 1px 2px rgb(23 26 33 / 0.04);
       }
       .dmm-search-banner-clear {
-        padding: 2px 6px;
-        border-radius: 4px;
+        padding: 2px 8px;
+        border-radius: 6px;
         border: 1px solid var(--dmm-border);
         background: transparent;
         color: var(--dmm-text-muted);
         font-size: 12px;
         cursor: pointer;
+        transition: all 0.14s ease;
       }
       .dmm-search-banner-clear:hover {
         color: var(--dmm-text-title);
+        background: var(--dmm-bg-surface-hover);
       }
 
       .dmm-perf-reason {
@@ -3172,7 +3146,7 @@ window.__ModuleLoader__.load({
         font-weight: 500;
       }
 
-      /* ── Progressive Load Footer ── */
+      /* ── 渐进加载页脚 ── */
       .dmm-loadmore-wrap {
         display: flex;
         gap: 10px;
@@ -3182,31 +3156,33 @@ window.__ModuleLoader__.load({
 
       .dmm-loadmore-btn {
         padding: 8px 18px;
-        border-radius: 6px;
+        border-radius: 10px;
         border: 1px solid var(--dmm-border);
         background: var(--dmm-bg-surface);
         color: var(--dmm-text-body);
         font-size: 13px;
-        font-weight: 500;
+        font-weight: 620;
         cursor: pointer;
-        transition: all .15s ease;
+        transition: all .18s cubic-bezier(0.22, 1, 0.36, 1);
+        box-shadow: 0 1px 2px rgb(23 26 33 / 0.04);
       }
-
       .dmm-loadmore-btn:hover {
         color: var(--dmm-text-title);
         border-color: var(--dmm-border-hover);
+        transform: translateY(-1px);
       }
 
-      /* ── Smart Recommendation Strip ── */
+      /* ── 智能推荐条：品牌软底 + 光谱边 ── */
       .dmm-smart-strip {
         display: flex;
         align-items: center;
         justify-content: space-between;
         padding: 8px 12px;
-        border-radius: 6px;
+        border-radius: 12px;
         background: var(--dmm-accent-soft-bg);
         border: 1px solid var(--dmm-accent-soft-border);
         margin-bottom: 4px;
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6);
       }
       .dmm-smart-info {
         display: flex;
@@ -3220,7 +3196,7 @@ window.__ModuleLoader__.load({
         align-items: center;
         gap: 4px;
         color: var(--dmm-accent);
-        font-weight: 600;
+        font-weight: 620;
         font-size: 12px;
         flex-shrink: 0;
       }
@@ -3238,23 +3214,24 @@ window.__ModuleLoader__.load({
         flex-shrink: 0;
       }
       .dmm-smart-apply-btn {
-        padding: 3px 9px;
-        border-radius: 4px;
+        padding: 3px 10px;
+        border-radius: 8px;
         border: 1px solid var(--dmm-border);
-        background: var(--dmm-bg-surface-hover);
+        background: var(--dmm-bg-surface);
         color: var(--dmm-text-title);
         font-size: 12px;
-        font-weight: 500;
+        font-weight: 620;
         cursor: pointer;
-        transition: all 0.12s ease;
+        transition: all 0.14s ease;
         flex-shrink: 0;
       }
       .dmm-smart-apply-btn:hover {
         border-color: var(--dmm-accent);
         color: var(--dmm-accent);
+        background: var(--dmm-accent-soft-bg);
       }
 
-      /* ── Model Cards: Click-to-Select Entire Row ── */
+      /* ── 模型卡片：整行可点选，悬浮聚光 + 弹簧抬升 + 交错入场 ── */
       .dmm-card {
         contain: content;
         display: flex;
@@ -3262,20 +3239,61 @@ window.__ModuleLoader__.load({
         justify-content: space-between;
         height: 48px;
         padding: 0 12px;
-        border-radius: 6px;
+        border-radius: 12px;
         border: 1px solid transparent;
         background: var(--dmm-bg-surface);
-        transition: all 0.1s ease;
         cursor: pointer;
         user-select: none;
+        position: relative;
+        isolation: isolate;
+        box-shadow: 0 1px 2px rgb(23 26 33 / 0.04);
+        /* ViNote 弹簧曲线：transform 用过冲弹簧，背景/边框用 ease */
+        transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease, border-color 0.18s ease, box-shadow 0.24s ease;
+        animation: dmmCardIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      /* 交错入场：每张卡片延迟 40ms，营造列表逐帧浮现的 ViNote 观感 */
+      .dmm-content > .dmm-card:nth-child(1) { animation-delay: 0ms; }
+      .dmm-content > .dmm-card:nth-child(2) { animation-delay: 40ms; }
+      .dmm-content > .dmm-card:nth-child(3) { animation-delay: 80ms; }
+      .dmm-content > .dmm-card:nth-child(4) { animation-delay: 120ms; }
+      .dmm-content > .dmm-card:nth-child(5) { animation-delay: 160ms; }
+      .dmm-content > .dmm-card:nth-child(n+6) { animation-delay: 200ms; }
+      @keyframes dmmCardIn {
+        from { opacity: 0; transform: translateY(8px) scale(0.98); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      .dmm-card::before { /* 悬浮聚光：品牌色径向晕，顶部跟随（无 JS 的 spotlight 简化版） */
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        pointer-events: none;
+        background: radial-gradient(420px circle at 50% -10%, var(--dmm-accent-soft-bg), transparent 62%);
+        opacity: 0;
+        transition: opacity 0.3s ease;
       }
       .dmm-card:hover, .dmm-card.highlighted {
         background: var(--dmm-bg-surface-hover);
         border-color: var(--dmm-border);
+        transform: translateY(-2px); /* ViNote lift：悬浮抬升 2px，弹簧曲线回弹 */
+        box-shadow: 0 2px 4px rgb(23 26 33 / 0.05), 0 12px 28px -18px rgb(23 26 33 / 0.32);
+      }
+      .dmm-card:hover::before { opacity: 1; }
+      /* 高亮态（键盘导航）：品牌色聚光环，比 hover 更强 */
+      .dmm-card.highlighted {
+        border-color: var(--dmm-accent-soft-border);
+        box-shadow: inset 0 0 0 1px var(--dmm-accent-soft-border), 0 2px 4px rgb(23 26 33 / 0.05), 0 12px 28px -18px rgb(23 26 33 / 0.32);
+      }
+      .dmm-card.highlighted::before {
+        background: radial-gradient(420px circle at 50% -10%, color-mix(in oklab, var(--dmm-accent) 14%, transparent), transparent 62%);
+        opacity: 1;
       }
       .dmm-card.active {
         background: var(--dmm-bg-active);
         border-color: var(--dmm-border-active);
+        transform: translateY(0); /* 选中态回到原位，不与 hover 抬升冲突 */
+        box-shadow: inset 0 0 0 1px var(--dmm-border-active), 0 2px 8px -6px color-mix(in oklab, var(--dmm-accent) 45%, transparent);
       }
       .dmm-card-left {
         display: flex;
@@ -3286,11 +3304,12 @@ window.__ModuleLoader__.load({
       }
       .dmm-card-name {
         font-size: 14.5px;
-        font-weight: 500;
+        font-weight: 620;
         color: var(--dmm-text-title);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        letter-spacing: -0.01em;
       }
       .dmm-card-provider {
         font-size: 12px;
@@ -3298,13 +3317,13 @@ window.__ModuleLoader__.load({
         white-space: nowrap;
         flex-shrink: 0;
       }
-      .dmm-tag-reasoning {
-        padding: 1px 5px;
-        border-radius: 4px;
-        background: rgba(168, 85, 247, 0.1);
-        color: #c084fc;
+      .dmm-tag-reasoning { /* 对话紫相：推理标签 */
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: rgba(116, 103, 230, 0.12);
+        color: #7467e6;
         font-size: 11px;
-        font-weight: 500;
+        font-weight: 600;
         flex-shrink: 0;
       }
       .dmm-card-right {
@@ -3323,30 +3342,30 @@ window.__ModuleLoader__.load({
         color: var(--dmm-text-muted);
       }
       .dmm-dot {
-        width: 5px;
-        height: 5px;
+        width: 6px;
+        height: 6px;
         border-radius: 50%;
         flex-shrink: 0;
       }
-      .dmm-dot-green { background: #10b981; }
-      .dmm-dot-yellow { background: #f59e0b; }
-      .dmm-dot-orange { background: #f97316; }
-      .dmm-dot-red { background: #ef4444; }
-      .dmm-dot-gray { background: #52525b; }
+      .dmm-dot-green { background: #1f9a57; }
+      .dmm-dot-yellow { background: #cc8a12; }
+      .dmm-dot-orange { background: #d4608c; }
+      .dmm-dot-red { background: #dc4b4b; }
+      .dmm-dot-gray { background: #858b99; }
 
       .dmm-btn-probe {
-        padding: 2px 7px;
-        border-radius: 4px;
+        padding: 2px 8px;
+        border-radius: 8px;
         border: 1px solid transparent;
         background: transparent;
         color: var(--dmm-text-muted);
         font-size: 12px;
         cursor: pointer;
-        transition: all 0.12s ease;
+        transition: all 0.14s ease;
       }
       .dmm-btn-probe:hover:not(:disabled) {
-        background: var(--dmm-border);
-        color: var(--dmm-text-title);
+        background: var(--dmm-accent-soft-bg);
+        color: var(--dmm-accent);
       }
 
       .dmm-active-check {
@@ -3358,27 +3377,28 @@ window.__ModuleLoader__.load({
       .dmm-row-arrow {
         width: 14px;
         height: 14px;
-        color: var(--dmm-text-muted);
+        color: var(--dmm-accent);
         opacity: 0;
-        transition: opacity 0.1s ease;
+        transition: opacity 0.14s ease;
         flex-shrink: 0;
       }
       .dmm-card:hover .dmm-row-arrow {
-        opacity: 0.6;
+        opacity: 0.7;
       }
 
-      /* ── Leaderboard Table ── */
+      /* ── 榜单：名次奖牌用棱镜色相 ── */
       .dmm-lb-header-bar {
         display: flex;
         align-items: center;
         justify-content: space-between;
         padding: 6px 12px;
-        border-radius: 6px;
+        border-radius: 10px;
         background: var(--dmm-bg-surface);
         border: 1px solid var(--dmm-border);
         font-size: 12px;
         color: var(--dmm-text-muted);
         margin-bottom: 4px;
+        box-shadow: 0 1px 2px rgb(23 26 33 / 0.04);
       }
       .dmm-lb-card {
         contain: content;
@@ -3387,15 +3407,23 @@ window.__ModuleLoader__.load({
         justify-content: space-between;
         height: 48px;
         padding: 0 12px;
-        border-radius: 6px;
+        border-radius: 12px;
         background: var(--dmm-bg-surface);
         border: 1px solid transparent;
-        transition: all 0.1s ease;
         cursor: pointer;
+        box-shadow: 0 1px 2px rgb(23 26 33 / 0.04);
+        transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease, border-color 0.18s ease, box-shadow 0.24s ease;
+        animation: dmmCardIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
       }
+      .dmm-content > .dmm-lb-card:nth-child(1) { animation-delay: 0ms; }
+      .dmm-content > .dmm-lb-card:nth-child(2) { animation-delay: 40ms; }
+      .dmm-content > .dmm-lb-card:nth-child(3) { animation-delay: 80ms; }
+      .dmm-content > .dmm-lb-card:nth-child(n+4) { animation-delay: 120ms; }
       .dmm-lb-card:hover {
         background: var(--dmm-bg-surface-hover);
         border-color: var(--dmm-border);
+        transform: translateY(-2px);
+        box-shadow: 0 2px 4px rgb(23 26 33 / 0.05), 0 12px 28px -18px rgb(23 26 33 / 0.32);
       }
       .dmm-lb-card:focus-visible {
         outline: 2px solid var(--dmm-accent);
@@ -3420,18 +3448,19 @@ window.__ModuleLoader__.load({
         text-align: center;
         flex-shrink: 0;
       }
-      .dmm-rank-1 { color: #eab308; }
-      .dmm-rank-2 { color: #94a3b8; }
-      .dmm-rank-3 { color: #f97316; }
+      .dmm-rank-1 { color: #d8932a; } /* 金牌：卡片琥珀 */
+      .dmm-rank-2 { color: #8a93a6; } /* 银牌：石墨 */
+      .dmm-rank-3 { color: #c2703a; } /* 铜牌：陶土 */
       .dmm-lb-name {
         font-size: 14.5px;
-        font-weight: 500;
+        font-weight: 620;
         color: var(--dmm-text-title);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
         flex: 0 1 auto;
         min-width: 60px;
+        letter-spacing: -0.01em;
       }
       .dmm-lb-org {
         font-size: 12px;
@@ -3449,13 +3478,11 @@ window.__ModuleLoader__.load({
         padding: 0 16px 6px;
       }
       .dmm-lb-stale {
-        color: #f59e0b;
+        color: #cc8a12;
         font-weight: 600;
         opacity: 1;
       }
-      /* Inline verify links — the source names themselves link to the
-         official leaderboards their numbers come from */
-      .dmm-lb-verify-link {
+      .dmm-lb-verify-link { /* 官方榜单核对链接：检索靛 + 虚线 */
         display: inline-flex;
         align-items: center;
         gap: 2px;
@@ -3465,6 +3492,7 @@ window.__ModuleLoader__.load({
         border-bottom: 1px dotted var(--dmm-accent);
         opacity: 1;
         cursor: pointer;
+        transition: color 0.14s ease, border-color 0.14s ease;
       }
       .dmm-lb-verify-link:hover {
         color: var(--dmm-accent-hover);
@@ -3501,12 +3529,12 @@ window.__ModuleLoader__.load({
         color: var(--dmm-text-muted);
         font-size: 12px;
         cursor: pointer;
-        padding: 3px 7px;
-        border-radius: 6px;
+        padding: 3px 8px;
+        border-radius: 8px;
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        transition: all 0.12s ease;
+        transition: all 0.14s ease;
         white-space: nowrap;
       }
       .dmm-ghost-btn:hover {
@@ -3515,19 +3543,20 @@ window.__ModuleLoader__.load({
         background: var(--dmm-bg-surface);
       }
 
-      /* Two-step confirmation states (never rely on window.confirm) */
+      /* 两步确认状态（绝不依赖 window.confirm） */
       .dmm-header-confirm {
         display: inline-flex;
         align-items: center;
         gap: 6px;
       }
-      .dmm-btn-warn {
-        border-color: rgba(249, 115, 22, 0.6);
-        color: #fb923c;
+      .dmm-btn-warn { /* 警告：琥珀色相 */
+        border-color: rgba(204, 138, 18, 0.6);
+        color: #cc8a12;
       }
       .dmm-btn-warn:hover:not(:disabled) {
-        border-color: #f97316;
-        color: #f97316;
+        border-color: #cc8a12;
+        color: #b07a0e;
+        background: rgba(204, 138, 18, 0.1);
       }
 
       .dmm-empty-state {
@@ -3536,15 +3565,33 @@ window.__ModuleLoader__.load({
         color: var(--dmm-text-muted);
         font-size: 13px;
       }
-      .dmm-empty-icon {
+      .dmm-empty-icon { /* 空态图标：呼吸晕圈（ViNote EmptyState 的简化版） */
         display: flex;
         justify-content: center;
         margin-bottom: 12px;
-        opacity: .32;
+        position: relative;
+        width: 56px;
+        height: 56px;
+      }
+      .dmm-empty-icon::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 16px;
+        background: var(--dmm-accent-soft-bg);
+        animation: dmmBreathe 2.6s ease-in-out infinite;
+      }
+      .dmm-empty-icon svg {
+        position: relative;
+        opacity: .38;
         color: var(--dmm-text-title);
       }
+      @keyframes dmmBreathe {
+        0%, 100% { opacity: 0.45; transform: scale(0.92); }
+        50% { opacity: 0.9; transform: scale(1); }
+      }
 
-      /* ── Keyboard hints footer (Spotlight-style affordance) ── */
+      /* ── 键盘提示页脚 ── */
       .dmm-footer-hints {
         display: flex;
         align-items: center;
@@ -3557,24 +3604,34 @@ window.__ModuleLoader__.load({
         color: var(--dmm-text-muted);
         user-select: none;
       }
-      .dmm-footer-hints kbd {
+      .dmm-footer-hints kbd { /* ViNote 键帽：瓷卡 + 内描边 + 等宽 */
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         font-size: 11px;
-        padding: 0 4px;
-        border-radius: 4px;
+        padding: 0 5px;
+        border-radius: 6px;
         border: 1px solid var(--dmm-border);
         background: var(--dmm-bg-surface);
         color: var(--dmm-text-body);
         margin-right: 3px;
+        box-shadow: inset 0 0 0 1px var(--dmm-border), 0 1px 0 var(--dmm-border);
       }
       .dmm-footer-hints .dmm-hint-sep {
         width: 1px;
         height: 10px;
         background: var(--dmm-border);
       }
-      /* Language switcher */
+      .dmm-footer-version { /* 页脚版本号：低调灰 + 等宽数字，与键帽同族 */
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 10.5px;
+        font-variant-numeric: tabular-nums;
+        color: var(--dmm-text-muted);
+        opacity: 0.65;
+        letter-spacing: 0.02em;
+        flex-shrink: 0;
+      }
+      /* 语言切换器 */
       .dmm-lang-wrap { position: relative; }
-      .dmm-lang-btn { width: auto; padding: 0 7px; gap: 3px; }
+      .dmm-lang-btn { width: auto; padding: 0 7px; gap: 3px; border-radius: 8px; }
       .dmm-lang-code {
         font-size: 11px;
         font-weight: 600;
@@ -3591,10 +3648,10 @@ window.__ModuleLoader__.load({
         overflow-y: auto;
         background: var(--dmm-bg-surface);
         border: 1px solid var(--dmm-border-hover);
-        border-radius: 8px;
+        border-radius: 12px;
         padding: 4px;
         z-index: 20;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        box-shadow: 0 18px 48px -18px rgb(23 26 33 / 0.4), 0 2px 8px rgb(23 26 33 / 0.08);
       }
       .dmm-lang-option {
         display: flex;
@@ -3602,22 +3659,21 @@ window.__ModuleLoader__.load({
         justify-content: space-between;
         gap: 8px;
         width: 100%;
-        padding: 5px 8px;
+        padding: 6px 9px;
         border: none;
-        border-radius: 5px;
+        border-radius: 8px;
         background: transparent;
         color: var(--dmm-text-body);
         font-size: 13px;
         cursor: pointer;
         text-align: start;
-        transition: all 0.1s ease;
+        transition: all 0.12s ease;
       }
       .dmm-lang-option:hover { background: var(--dmm-bg-surface-hover); color: var(--dmm-text-title); }
-      .dmm-lang-option.active { color: var(--dmm-accent); font-weight: 600; }
+      .dmm-lang-option.active { color: var(--dmm-accent); font-weight: 620; }
       .dmm-lang-check { font-size: 12px; }
 
-      /* Fallback trigger (composer toolbar, outside the modal's variable
-         scope): literal colors so it renders correctly on the host UI */
+      /* 备用触发按钮（宿主工具行，模态变量域之外）：字面中性色 */
       .dmm-fallback-btn {
         display: inline-flex;
         align-items: center;
@@ -3625,40 +3681,121 @@ window.__ModuleLoader__.load({
         height: 28px;
         padding: 0 11px;
         border-radius: 999px;
-        border: 1px solid rgba(125, 125, 135, 0.45);
+        border: 1px solid rgba(125, 125, 135, 0.4);
         background: rgba(127, 127, 135, 0.12);
         color: inherit;
         font-size: 13px;
         font-weight: 500;
         cursor: pointer;
         user-select: none;
-        transition: all 0.14s ease;
+        transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
       }
       .dmm-fallback-btn:hover {
-        background: rgba(127, 127, 135, 0.24);
-        border-color: rgba(125, 125, 135, 0.75);
+        background: rgba(127, 127, 135, 0.22);
+        border-color: rgba(125, 125, 135, 0.7);
       }
       .dmm-fallback-btn:active {
-        transform: scale(0.98);
+        transform: scale(0.97);
       }
 
-      .dmm-toast {
+      /* ── 测速不通模型折叠横幅 ── */
+      .dmm-failed-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 12px;
+        border-radius: 10px;
+        background: var(--dmm-accent-soft-bg);
+        border: 1px solid var(--dmm-accent-soft-border);
+        margin-bottom: 4px;
+        animation: dmmCardIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .dmm-failed-text {
+        font-size: 12px;
+        color: var(--dmm-text-muted);
+        flex-shrink: 0;
+      }
+      .dmm-failed-toggle {
+        padding: 3px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--dmm-border);
+        background: var(--dmm-bg-surface);
+        color: var(--dmm-accent);
+        font-size: 11.5px;
+        font-weight: 620;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: all 0.14s ease;
+      }
+      .dmm-failed-toggle:hover {
+        background: var(--dmm-bg-surface-hover);
+        border-color: var(--dmm-accent-soft-border);
+      }
+
+      /* ── 右键上下文菜单：瓷卡 + 阴影 + 弹簧入场 ── */
+      .dmm-context-menu {
+        position: fixed;
+        z-index: 100001;
+        min-width: 160px;
+        padding: 4px;
+        border-radius: 12px;
+        background: var(--dmm-bg-surface);
+        border: 1px solid var(--dmm-border-hover);
+        box-shadow: 0 18px 48px -18px rgb(23 26 33 / 0.4), 0 2px 8px rgb(23 26 33 / 0.08);
+        animation: dmmCtxIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      @keyframes dmmCtxIn {
+        from { opacity: 0; transform: scale(0.94) translateY(-4px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
+      }
+      .dmm-context-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+        padding: 7px 10px;
+        border: none;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--dmm-text-body);
+        font-size: 12.5px;
+        font-weight: 500;
+        cursor: pointer;
+        text-align: start;
+        transition: background 0.14s ease, color 0.14s ease;
+      }
+      .dmm-context-item:hover {
+        background: var(--dmm-bg-surface-hover);
+        color: var(--dmm-text-title);
+      }
+      .dmm-context-item.dmm-context-cancel {
+        color: var(--dmm-text-muted);
+        font-size: 11.5px;
+      }
+      .dmm-context-sep {
+        height: 1px;
+        margin: 4px 6px;
+        background: var(--dmm-border);
+      }
+
+      .dmm-toast { /* 全局 toast：瓷卡 + 弹簧入场 */
         position: fixed;
         bottom: 24px;
         left: 50%;
         transform: translateX(-50%);
-        background: var(--dmm-bg-modal);
+        background: var(--dmm-bg-surface);
         color: var(--dmm-text-title);
-        padding: 7px 14px;
-        border-radius: 6px;
+        padding: 8px 16px;
+        border-radius: 12px;
         font-size: 13px;
         font-weight: 500;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+        box-shadow: 0 18px 48px -18px rgb(23 26 33 / 0.45), 0 2px 8px rgb(23 26 33 / 0.1);
         border: 1px solid var(--dmm-border);
         z-index: 100000;
-        animation: dmmToastIn 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+        animation: dmmToastIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
-      .dmm-seat-toast {
+      .dmm-seat-toast { /* 座位 toast：模型按钮上方的浮签 */
         position: absolute;
         bottom: calc(100% + 8px);
         left: 0;
@@ -3666,28 +3803,28 @@ window.__ModuleLoader__.load({
         align-items: center;
         gap: 6px;
         padding: 5px 11px;
-        border-radius: 6px;
+        border-radius: 10px;
         font-size: 12px;
         font-weight: 500;
         line-height: 1.4;
         white-space: nowrap;
         pointer-events: none;
-        background: var(--dmm-bg-modal, #141416);
-        color: var(--dmm-text-title, #f1f5f9);
+        background: var(--dmm-bg-modal, #15181e);
+        color: var(--dmm-text-title, #e8ebf1);
         border: 1px solid var(--dmm-border, rgba(255, 255, 255, 0.12));
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+        box-shadow: 0 18px 48px -18px rgb(23 26 33 / 0.5), 0 2px 8px rgb(23 26 33 / 0.12);
         z-index: 1000;
-        animation: dmmToastIn 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+        animation: dmmToastIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
       .dmm-seat-toast.dmm-seat-toast-error {
-        border-color: rgba(239, 68, 68, 0.45);
-        background: #251214;
-        color: #fca5a5;
+        border-color: rgba(220, 75, 75, 0.45);
+        background: #221316;
+        color: #f08a8a;
       }
       .dmm-seat-toast.dmm-seat-toast-success {
-        border-color: rgba(16, 185, 129, 0.45);
-        background: #0d2218;
-        color: #6ee7b7;
+        border-color: rgba(31, 154, 87, 0.45);
+        background: #10231a;
+        color: #4ec98f;
       }
       .dmm-seat-toast .dmm-toast-dot {
         width: 6px;
@@ -3696,16 +3833,32 @@ window.__ModuleLoader__.load({
         background: currentColor;
       }
       @keyframes dmmToastIn {
-        from { opacity: 0; transform: translate(-50%, 6px); }
-        to { opacity: 1; transform: translate(-50%, 0); }
+        from { opacity: 0; transform: translate(-50%, 10px) scale(0.96); }
+        to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      }
+      .dmm-seat-toast.dmm-seat-toast-error,
+      .dmm-seat-toast.dmm-seat-toast-success {
+        animation-name: dmmToastInAlt; /* 浮签不带 translateX(-50%)，用独立关键帧 */
+      }
+      @keyframes dmmToastInAlt {
+        from { opacity: 0; transform: translateY(8px) scale(0.96); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
       }
 
-      /* Narrow screens: tighter chrome, header buttons wrap below the title */
+      /* 窄屏：更紧的 chrome，头部按钮折行到标题下方 */
       @media (max-width: 640px) {
-        .dmm-backdrop { padding: 0; align-items: stretch; justify-content: stretch; }
-        .dmm-modal { height: 100%; max-height: none; border-radius: 0; }
+        .dmm-backdrop { padding-top: var(--dmm-titlebar-h, 42px); align-items: stretch; justify-content: stretch; }
+        .dmm-modal { max-height: none; border-radius: 0; }
         .dmm-header { flex-wrap: wrap; row-gap: 6px; padding: 10px 14px; }
         .dmm-toolbar { flex-wrap: wrap; padding: 8px 14px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dmm-modal::before,
+        .dmm-tab.active::after { animation: none; }
+        .dmm-empty-icon::before { animation: none; }
+        .dmm-card, .dmm-lb-card, .dmm-smart-strip, .dmm-search-banner, .dmm-lb-header-bar { animation: none; }
+        .dmm-context-menu, .dmm-failed-banner { animation: none; }
+        .dmm-card, .dmm-lb-card { transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.24s ease; }
       }
     `
 
@@ -3956,6 +4109,28 @@ window.__ModuleLoader__.load({
       // dialog), so it must never gate an irreversible operation.
       const [confirmClearAll, setConfirmClearAll] = useState(false)
       const [confirmBatch, setConfirmBatch] = useState(false)
+      // 测速不通的模型是否展开显示（默认折叠）
+      const [showFailedModels, setShowFailedModels] = useState(false)
+      // 右键菜单：{ x, y, type: 'model'|'group', key?, id?, name? } 或 null
+      const [contextMenu, setContextMenu] = useState(null)
+      // 隐藏的模型 key 集合（localStorage 持久化）和隐藏的分组 id 集合
+      const [hiddenModels, setHiddenModels] = useState(() => {
+        try { return new Set(JSON.parse(localStorage.getItem(HIDDEN_MODELS_KEY) || '[]')) }
+        catch { return new Set() }
+      })
+      const [hiddenGroups, setHiddenGroups] = useState(() => {
+        try { return new Set(JSON.parse(localStorage.getItem(HIDDEN_GROUPS_KEY) || '[]')) }
+        catch { return new Set() }
+      })
+      // 点击外部关闭右键菜单（只用 mousedown，不用 contextmenu——后者会跟打开事件冲突）
+      useEffect(() => {
+        if (!contextMenu) return
+        const close = e => {
+          if (!e.target.closest || !e.target.closest('.dmm-context-menu')) setContextMenu(null)
+        }
+        document.addEventListener('mousedown', close)
+        return () => document.removeEventListener('mousedown', close)
+      }, [contextMenu])
       useEffect(() => {
         if (!confirmClearAll) return
         const timer = setTimeout(() => setConfirmClearAll(false), 6000)
@@ -3991,6 +4166,14 @@ window.__ModuleLoader__.load({
           localStorage.setItem('dsh_model_master_theme', newTheme)
         } catch {}
       }
+
+      // 持久化隐藏列表
+      useEffect(() => {
+        try { localStorage.setItem(HIDDEN_MODELS_KEY, JSON.stringify([...hiddenModels])) } catch {}
+      }, [hiddenModels])
+      useEffect(() => {
+        try { localStorage.setItem(HIDDEN_GROUPS_KEY, JSON.stringify([...hiddenGroups])) } catch {}
+      }, [hiddenGroups])
 
       const scrollTabs = direction => {
         if (tabsRef.current) {
@@ -4067,11 +4250,13 @@ window.__ModuleLoader__.load({
         const entries = []
         for (const g of groups || []) {
           if (!g) continue
+          if (hiddenGroups.has(g.id)) continue // 跳过隐藏的分组
           for (const m of g.models || []) {
             if (!m) continue
             const gId = String(g.id || '')
             const mId = String(m.id || '')
             const key = `${gId}:${mId}`
+            if (hiddenModels.has(key)) continue // 跳过隐藏的模型
             const bench = (benchmarkResults && benchmarkResults[key]) || null
             entries.push({
               key,
@@ -4087,7 +4272,7 @@ window.__ModuleLoader__.load({
           }
         }
         return entries
-      }, [groups, benchmarkResults])
+      }, [groups, benchmarkResults, hiddenModels, hiddenGroups])
 
       const currentGroupName = useMemo(() => {
         if (activeTab === 'all') return t('groupAllModels')
@@ -4102,6 +4287,12 @@ window.__ModuleLoader__.load({
         }
         return allModelEntries.filter(e => e.providerId === activeTab)
       }, [allModelEntries, activeTab])
+
+      // 测速失败的模型计数（用于折叠横幅）
+      const failedCount = useMemo(
+        () => allModelEntries.filter(e => e.bench && e.bench.success === false).length,
+        [allModelEntries]
+      )
 
       // Active Model & Reasoning Effort Resolution
       const currentChoice = useMemo(() => {
@@ -4135,6 +4326,11 @@ window.__ModuleLoader__.load({
           list = list.filter(e => e.providerId === activeTab)
         }
 
+        // 测速不通的模型默认折叠（bench.success === false）
+        if (!showFailedModels) {
+          list = list.filter(e => !(e.bench && e.bench.success === false))
+        }
+
         const sorted = [...list]
         if (sortMode === 'smart') {
           // Measured results outrank gateway-ping estimates, then by score
@@ -4154,7 +4350,7 @@ window.__ModuleLoader__.load({
           sorted.sort((a, b) => (b.bench?.tps ?? -1) - (a.bench?.tps ?? -1))
         }
         return sorted
-      }, [allModelEntries, activeTab, searchQuery, sortMode])
+      }, [allModelEntries, activeTab, searchQuery, sortMode, showFailedModels])
 
       // On open, bring the currently selected model into view once, so a user
       // returning to the panel sees what they are on instead of the top of a
@@ -4329,20 +4525,23 @@ window.__ModuleLoader__.load({
 
       return createPortal(
         h(
-          'div',
-          { className: 'dmm-backdrop', onClick: onClose },
+          Fragment,
+          null,
           h(
             'div',
-            {
-              className: 'dmm-modal',
-              'data-theme': theme,
-              ref: modalRef,
-              role: 'dialog',
-              'aria-modal': 'true',
-              'aria-label': '模型选择大师',
-              dir: isRTLLang() ? 'rtl' : 'ltr',
-              onClick: e => e.stopPropagation()
-            },
+            { className: 'dmm-backdrop', 'data-theme': theme, onClick: onClose },
+            h(
+              'div',
+              {
+                className: 'dmm-modal',
+                'data-theme': theme,
+                ref: modalRef,
+                role: 'dialog',
+                'aria-modal': 'true',
+                'aria-label': '模型选择大师',
+                dir: isRTLLang() ? 'rtl' : 'ltr',
+                onClick: e => e.stopPropagation()
+              },
             // ── Header ──
             h(
               'div',
@@ -4350,33 +4549,6 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'dmm-header-left' },
-                h(
-                  'svg',
-                  {
-                    className: 'dmm-header-icon',
-                    width: 18,
-                    height: 18,
-                    viewBox: '30 36 120 122',
-                    fill: 'none'
-                  },
-                  // Same mark as icon.svg: four strokes reading as M, with the
-                  // central V carried down past the baseline as a selection
-                  // arrow. Kept inline so the header needs no extra request.
-                  h(
-                    'g',
-                    {
-                      stroke: 'currentColor',
-                      strokeWidth: 21,
-                      strokeLinecap: 'round',
-                      fill: 'none'
-                    },
-                    h('path', { d: 'M48 130 V58' }),
-                    h('path', { d: 'M48 58 L90 106' }),
-                    h('path', { d: 'M90 106 L132 58' }),
-                    h('path', { d: 'M132 58 V130' })
-                  ),
-                  h('path', { d: 'M79 100 L90 150 L101 100 Z', fill: 'currentColor' })
-                ),
                 h(
                   'div',
                   { className: 'dmm-header-title' },
@@ -4389,43 +4561,6 @@ window.__ModuleLoader__.load({
                       : `· ${groups.length} 个渠道 · ${allModelEntries.length} 款模型`
                   )
                 ),
-                // Author credits: avatar opens the Bilibili space, the blue
-                // pill opens the GitHub repo. Both are plain anchors so the
-                // browser handles them natively (new tab, middle click, etc.).
-                h(
-                  'div',
-                  { className: 'dmm-author' },
-                  h(
-                    'a',
-                    {
-                      className: 'dmm-avatar-link',
-                      href: AUTHOR_BILI_URL,
-                      target: '_blank',
-                      rel: 'noopener noreferrer',
-                      title: t('authorLabel'),
-                      'aria-label': t('authorLabel')
-                    },
-                    h('img', { className: 'dmm-avatar-img', src: AUTHOR_AVATAR, alt: '' })
-                  ),
-                  h(
-                    'a',
-                    {
-                      className: 'dmm-star-btn',
-                      href: AUTHOR_REPO_URL,
-                      target: '_blank',
-                      rel: 'noopener noreferrer',
-                      title: t('authorStarTip')
-                    },
-                    t('authorStarTip'),
-                    h(
-                      'svg',
-                      { width: 11, height: 11, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' },
-                      h('path', {
-                        d: 'M12 2.6l2.9 5.9 6.5.95-4.7 4.58 1.1 6.47L12 17.5l-5.8 3.05 1.1-6.47-4.7-4.58 6.5-.95z'
-                      })
-                    )
-                  )
-                )
               ),
               h(
                 'div',
@@ -4798,7 +4933,7 @@ window.__ModuleLoader__.load({
                   t('tabAll'),
                   h('span', { className: 'dmm-tab-badge' }, allModelEntries.length)
                 ),
-                groups.map(g =>
+                groups.filter(g => !hiddenGroups.has(g.id)).map(g =>
                   h(
                     'button',
                     {
@@ -4807,6 +4942,10 @@ window.__ModuleLoader__.load({
                       onClick: () => {
                         setActiveTab(g.id)
                         setHighlightedIndex(-1)
+                      },
+                      onContextMenu: e => {
+                        e.preventDefault()
+                        setContextMenu({ x: e.clientX, y: e.clientY, type: 'group', id: g.id, name: g.name || g.id })
                       }
                     },
                     g.name || g.id,
@@ -5239,6 +5378,23 @@ window.__ModuleLoader__.load({
                                 )
                               ),
 
+                            // 测速不通的模型折叠横幅
+                            failedCount > 0
+                              ? h(
+                                  'div',
+                                  { className: 'dmm-failed-banner' },
+                                  h('span', { className: 'dmm-failed-text' }, t('failedHidden')),
+                                  h(
+                                    'button',
+                                    {
+                                      className: 'dmm-failed-toggle',
+                                      onClick: () => setShowFailedModels(v => !v)
+                                    },
+                                    showFailedModels ? t('failedHide') : t('failedShow', [failedCount])
+                                  )
+                                )
+                              : null,
+
                             // Model Rows
                             filteredModels.length === 0
                               ? h(
@@ -5263,6 +5419,10 @@ window.__ModuleLoader__.load({
                                       key: entry.key,
                                       className: `dmm-card ${isCurrent ? 'active' : ''} ${isHighlighted ? 'highlighted' : ''}`,
                                       onMouseEnter: () => setHighlightedIndex(idx),
+                                      onContextMenu: e => {
+                                        e.preventDefault()
+                                        setContextMenu({ x: e.clientX, y: e.clientY, type: 'model', key: entry.key, name: entry.modelName })
+                                      },
                                       onClick: async () => {
                                         const eff = entry.reasoning?.defaultEffort
                                         const res = await onSelectModel(entry.providerId, entry.modelId, eff)
@@ -5423,6 +5583,8 @@ window.__ModuleLoader__.load({
               h('span', { className: 'dmm-hint-sep' }),
               h('span', null, h('kbd', null, '⏎'), t('pickHint')),
               h('span', { className: 'dmm-hint-sep' }),
+              h('span', { className: 'dmm-footer-version' }, 'v' + PLUGIN_VERSION),
+              h('span', { className: 'dmm-hint-sep' }),
               h('span', null, h('kbd', null, 'Esc'), t('closeHint')),
               h('span', { className: 'dmm-hint-sep' }),
               h('span', null, h('kbd', null, 'Tab'), t('tabHint'))
@@ -5432,7 +5594,60 @@ window.__ModuleLoader__.load({
             toastMsg && h('div', { className: 'dmm-toast' }, toastMsg)
           )
         ),
-        document.body
+
+        // 右键菜单：独立 portal 到 document.body，逃出模态的 transform/overflow 嵌套
+        contextMenu && h(
+          'div',
+          {
+            className: 'dmm-context-menu',
+            style: { left: contextMenu.x, top: contextMenu.y },
+            onClick: e => e.stopPropagation()
+          },
+          contextMenu.type === 'model'
+            ? [
+                h('button', {
+                  className: 'dmm-context-item',
+                  onClick: () => {
+                    if (hiddenModels.has(contextMenu.key)) {
+                      const next = new Set(hiddenModels); next.delete(contextMenu.key); setHiddenModels(next)
+                      showToast(t('ctxRestoreModel'))
+                    } else {
+                      const next = new Set(hiddenModels); next.add(contextMenu.key); setHiddenModels(next)
+                      showToast(t('ctxDeleteModel'))
+                    }
+                    setContextMenu(null)
+                  }
+                }, hiddenModels.has(contextMenu.key) ? t('ctxRestoreModel') : t('ctxDeleteModel')),
+                h('div', { className: 'dmm-context-sep' }),
+                h('button', {
+                  className: 'dmm-context-item dmm-context-cancel',
+                  onClick: () => setContextMenu(null)
+                }, t('cancel'))
+              ]
+            : [
+                h('button', {
+                  className: 'dmm-context-item',
+                  onClick: () => {
+                    if (hiddenGroups.has(contextMenu.id)) {
+                      const next = new Set(hiddenGroups); next.delete(contextMenu.id); setHiddenGroups(next)
+                      showToast(t('ctxRestoreGroup'))
+                    } else {
+                      const next = new Set(hiddenGroups); next.add(contextMenu.id); setHiddenGroups(next)
+                      showToast(t('ctxDeleteGroup'))
+                    }
+                    setContextMenu(null)
+                  }
+                }, hiddenGroups.has(contextMenu.id) ? t('ctxRestoreGroup') : t('ctxDeleteGroup')),
+                h('div', { className: 'dmm-context-sep' }),
+                h('button', {
+                  className: 'dmm-context-item dmm-context-cancel',
+                  onClick: () => setContextMenu(null)
+                }, t('cancel'))
+              ]
+        )
+
+      ),
+      document.body
       )
     }
 
@@ -6365,11 +6580,11 @@ window.__ModuleLoader__.load({
       const host = document.createElement('div')
       host.id = 'dsh-model-master-launcher'
       document.body.appendChild(host)
-      if (typeof ReactDOM.createRoot !== 'function') {
-        console.error('[dsh-model-master] ReactDOM.createRoot unavailable — cannot mount launcher')
+      if (typeof ReactDOMClient.createRoot !== 'function') {
+        console.error('[dsh-model-master] ReactDOMClient.createRoot unavailable — cannot mount launcher')
         return
       }
-      ReactDOM.createRoot(host).render(h(ModelMasterLauncher))
+      ReactDOMClient.createRoot(host).render(h(ModelMasterLauncher))
 
       // 推理档位 FX（官方菜单滑条 + 芯片闪动），失败不拖累面板
       if (typeof EffortFX !== 'undefined') EffortFX.start(ctx)

@@ -2,6 +2,11 @@
 
 > A Spotlight-style model switcher for **DeepSeek Harness (DSH)** — with real streaming speed probes, a live global leaderboard, and a 15-language UI.
 
+> **⚠️ Fork 声明**：本项目由 [NEETnina](https://github.com/NEETnina) 原始创建（[NEETnina/dsh-model-master](https://github.com/NEETnina/dsh-model-master)）。
+> [CuillaUI](https://github.com/CuillaUI) 在此基础上 fork 并大幅改造界面（ViNote 2.0「Porcelain & Prism」设计语言、右键隐藏模型/分组、测速不通模型折叠等）。
+> 原始代码版权归 NEETnina；界面改造版权归 CuillaUI。两者均以 MIT 许可发布。
+> 完整改造记录见 [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md#fork-改造记录cuilla-ui-fork)。
+
 把 DSH 原生那个狭小的模型下拉列表，接管成一块可搜索、可测速、可对照全球榜单的居中大面板。**你的模型按钮和菜单仍然是原生的** —— 插件只在"小窗口即将弹出"的那一刻无缝接管。
 
 <p align="center">
@@ -135,7 +140,7 @@ dsh plugin --profile <your-profile> add dsh-model-master
 ### 从源码安装
 
 ```bash
-git clone https://github.com/NEETnina/dsh-model-master.git
+git clone https://github.com/CuillaUI/dsh-model-master.git
 cd dsh-model-master
 npm install
 dsh plugin --profile web add .
@@ -419,6 +424,12 @@ node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"
 
 ## 致谢与许可
 
+### 原作者
+
+本项目最初由 [NEETnina](https://github.com/NEETnina) 创建并维护。
+[CuillaUI](https://github.com/CuillaUI) 在此基础上 fork 并进行了界面改造。
+感谢 NEETnina 提供的原始代码与架构设计。
+
 ### 第三方代码
 
 `client.js` 中的推理档位滑条模块（`EffortFX`）由以下项目移植：
@@ -433,7 +444,10 @@ node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"
 
 ### 本项目原创
 
-Spotlight 模型面板、TTFT/TPS 流式测速、百强榜、15 语言界面、防顶掉备用入口。
+NEETnina 原版：Spotlight 模型面板、TTFT/TPS 流式测速、百强榜、15 语言界面、防顶掉备用入口。
+
+CuillaUI fork 改造：ViNote 2.0「Porcelain & Prism」界面皮肤、列表弹簧动态化、
+模态顶部让出原生标题栏、右键隐藏模型/分组、测速不通模型折叠、头部精简、页脚版本号。
 
 ### 宿主
 

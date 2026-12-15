@@ -3,6 +3,12 @@
 本文件按 MIT 许可的署名要求，列出本仓库中包含的第三方代码、其版权归属与许可条款。
 适用于 npm 发布包、发行 tarball 与源码仓库。
 
+## 原作者与 fork 声明
+
+本项目最初由 **NEETnina** 创建并维护（[github.com/NEETnina/dsh-model-master](https://github.com/NEETnina/dsh-model-master)）。
+**CuillaUI** 在此基础上进行了 fork 并大幅改造界面（详见下方「fork 改造记录」）。
+原始代码的版权仍归 NEETnina 与原 contributors 所有；fork 改造部分的版权归 CuillaUI 所有。
+
 ## 组件清单
 
 | 组件                       | 位置                    | 许可 | 版权                          |
@@ -63,6 +69,70 @@ Copyright (c) 2026 better-dsh-codex-effort-slider contributors
 
 > 注：源码内早期注释曾标注为「`dsh-better-panel` v3.1」。该版本号在上游公开版本线中不存在，
 > 已更正为不标注具体版本号；上表为可核对的对应关系。
+
+## fork 改造记录（CuillaUI fork）
+
+以下改造由 CuillaUI 在 NEETnina 原版基础上完成，版本线 1.1.4 → 1.3.3：
+
+### 界面皮肤（1.1.4）
+
+整套 `STYLES` CSS 从原版 zinc 灰阶 + 天蓝配色，改为 ViNote 2.0 的
+「Porcelain & Prism」设计语言：冷瓷白画布（`#f4f5f7` / 纯白模态 `#ffffff`）、
+石墨墨色（`#171a21`）、钴蓝品牌色（`#2f5fe3` / 夜 `#7095ff`）、棱镜光谱
+（顶部 2px 光谱线 + 选中标签光谱下划线 `--dmm-spectrum`）、色相系统
+（榜单琥珀 / 推理对话紫 / 警告琥珀 / 成功绿红）、白瓷卡 + 双层柔影、
+弹簧按钮物理（`cubic-bezier(0.34,1.56,0.64,1)`）、圆角体系（8–13px）。
+全部 103 个 `.dmm-*` 类名与 DOM 结构零变更。
+
+### 列表动态化（1.1.5）
+
+模型卡片弹簧悬浮（`translateY(-2px)` 过冲回弹）、`dmmCardIn` 交错入场
+（`nth-child` 递增 40ms）、选中态弹簧过渡、高亮态聚光环、榜单行同款弹簧 +
+入场、标签条弹簧过渡、内容区子元素交错入场。`prefers-reduced-motion` 下禁用。
+
+### 模态顶部让出原生标题栏（1.1.6–1.2.6）
+
+DSH 桌面端 `titleBarStyle: hidden` 模式下原生最小化/最大化/关闭按钮叠在
+网页上。`.dmm-backdrop` 加 `padding-top: var(--dmm-titlebar-h, 42px)` 让出
+空间；`.dmm-backdrop::before` 同色帽檐盖住缝隙（浅色纯白 / 深色 `#0e1014`），
+缝隙不再露出深色遮罩。模态顶部移除阴影（底色纯白匹配原生标题栏）。
+
+### 头部精简（1.2.0）
+
+移除头部 logo 图标（内联 SVG）与作者致谢块（B 站头像 + GitHub 点星按钮），
+清理 `AUTHOR_AVATAR` / `AUTHOR_BILI_URL` / `AUTHOR_REPO_URL` 常量及
+`.dmm-author` / `.dmm-star-btn` / `.dmm-header-icon` 死 CSS 规则。
+
+### 按钮风格统一（1.2.1–1.2.2）
+
+标签条前进/后退按钮从反相浮片改为跟随主题同色（浅=白、深=墨），删除浅色
+主题硬编码覆盖块。TOP100 按钮从琥珀色改为与检查更新同款低调次级样式
+（透明底 + 主题灰描边 + 灰文字），删除浅色主题琥珀覆盖死代码。
+
+### 页脚版本号（1.2.3）
+
+页脚在「选用模型」与「关闭」之间显示版本号 `v1.2.3`（`PLUGIN_VERSION`
+常量，与 `package.json` 的 `version` 同步维护）。
+
+### 右键隐藏模型/分组（1.3.0）
+
+右键模型卡片弹出上下文菜单隐藏/恢复单个模型；右键分组标签弹出上下文菜单
+隐藏/恢复整个分组。隐藏列表通过 `localStorage` 持久化
+（`dsh_model_master_hidden_models` / `dsh_model_master_hidden_groups`）。
+菜单用 `createPortal(Fragment(backdrop+modal, contextMenu), document.body)`
+逃出模态的 transform/overflow 嵌套。
+
+### 测速不通模型折叠（1.3.1）
+
+测速失败（`success === false`，含超时/不可达/403/无密钥/空响应）的模型
+默认折叠隐藏，列表上方显示折叠横幅「测速不通的模型已折叠 · 显示 N 个不通
+模型」，点击可展开/折叠。
+
+### 右键菜单修复（1.3.2–1.3.3）
+
+1.3.2：菜单从模态内部移到 Fragment 内独立 portal，逃出 transform/overflow
+嵌套。1.3.3：删除关闭 effect 里的 `contextmenu` 监听（它会跟打开事件冲突，
+后者覆盖前者导致菜单永远 null），只保留 `mousedown`。
 
 ## 许可正文
 

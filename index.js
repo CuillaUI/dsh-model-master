@@ -324,7 +324,7 @@ function surveyLeaderboardShared(dataDir, { force = false } = {}) {
 //      IP, so a result is cached for six hours and concurrent callers share one
 //      in-flight request — the same shape as the leaderboard survey.
 
-const UPDATE_REPO_SLUG = 'NEETnina/dsh-model-master'
+const UPDATE_REPO_SLUG = 'CuillaUI/dsh-model-master'
 const UPDATE_CACHE_FILE = 'update-check.json'
 const UPDATE_MIN_INTERVAL_MS = 6 * 60 * 60 * 1000
 // A user-triggered check still keeps a short cooldown so a click-spamming user
@@ -1030,6 +1030,7 @@ async function runProbe(llmService, provider, model, samples = 1) {
 export function apply(ctx) {
   const logger = ctx.logger ?? console
   const dataDir = resolveDataDir()
+
   let leaderboardData = loadLeaderboard(dataDir)
   // An older cache may hold fewer rows than the current cap — top it up at
   // startup instead of waiting for the first GET or tomorrow's refresh.
