@@ -129,10 +129,10 @@ English / 中文 / हिन्दी / Español / Français / العربية / 
 
 ```bash
 # 装进 web profile（最常用）
-dsh plugin --profile web add dsh-model-master
+dsh plugin --profile web add @cuillaui/dsh-model-master
 
 # 或装进你自己创建的 profile
-dsh plugin --profile <your-profile> add dsh-model-master
+dsh plugin --profile <your-profile> add @cuillaui/dsh-model-master
 ```
 
 `dsh plugin` 会把 pnpm 转发到 profile 目录里执行，然后把本包声明的 bundle patch（`cordis.patch.yml`）应用上去。装完**重启 DSH**（或让 HMR 自行重载）。
