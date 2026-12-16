@@ -468,3 +468,8 @@ CuillaUI fork 改造：ViNote 2.0「Porcelain & Prism」界面皮肤、列表弹
 ## 许可证
 
 [MIT](./LICENSE)（含本项目与两个上游的版权行）
+
+
+## 插件市场收录声明
+
+This project authorizes [DSH Plugin](https://dsh-plugin.org/) to list this repository and display its plugin information.
