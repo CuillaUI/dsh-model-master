@@ -20,7 +20,7 @@
  */
 
 window.__ModuleLoader__.load({
-  id: 'dsh-model-master',
+  id: '@cuillaui/dsh-model-master',
   factory: require => {
     const module = { exports: {} }
     const exports = module.exports

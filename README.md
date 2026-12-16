@@ -1,3 +1,12 @@
+---
+display_name: 模型选择大师
+display_name_en: Model Master
+description_zh: 把 DSH 的模型下拉列表接管为可搜索、可测速、可对标全球榜单的 Spotlight 大面板。
+description_en: Turns DSH's model dropdown into a searchable Spotlight panel with speed probes and a live leaderboard.
+author: CuillaUI
+homepage: cuillaui.github.io
+---
+
 # dsh-model-master · 模型选择大师
 
 > A Spotlight-style model switcher for **DeepSeek Harness (DSH)** — with real streaming speed probes, a live global leaderboard, and a 15-language UI.

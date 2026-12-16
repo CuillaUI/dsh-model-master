@@ -10,6 +10,12 @@
 > 原作者 NEETnina 的原始版本记录在 [NEETnina/dsh-model-master](https://github.com/NEETnina/dsh-model-master)。
 > 完整改造清单见 [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md#fork-改造记录cuilla-ui-fork)。
 
+## [1.3.4] — 2026-12-16
+
+**修复改名后「启用无效果」**：早上为发 npm 把包名从 `dsh-model-master` 改为 `@cuillaui/dsh-model-master`，只改了 `package.json`，没同步 client 模块的 `id`，也没有同步 bundle patch 的 `name`。DSH 按包名匹配 client 模块，id 不一致导致前端代码从不加载——装了、启用了、重启了都没效果。
+
+本次把三处标识统一为 scope 名（与 `@mengyuly/dsh-ponytail` 等全 scope 插件一致）：`package.json` 的 `name`、`client.js` 的 `__ModuleLoader__.load({ id })`、`cordis.patch.yml` 的 `name`。同时补齐发布硬项：`publishConfig`、位图图标 `icon-256.png`、README frontmatter 六字段、英文 README。
+
 ## [1.3.3] — 2026-12-16
 
 **修复右键菜单打不开**：关闭菜单的 effect 里注册了 `document.addEventListener('contextmenu', close)`
