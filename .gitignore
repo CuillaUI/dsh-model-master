@@ -1,0 +1,5 @@
+# 开发交接/版本日志类文档只留本机，不入公开仓库（AGENTS.md 铁律 六.8）
+# 公开仓库的版本信息由 VERSION + README 承载；便携 zip 打包时从本机文件带入
+/CHANGELOG.md
+/Handoff.md
+/RELEASE.md
