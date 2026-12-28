@@ -10,6 +10,15 @@
 > 原作者 NEETnina 的原始版本记录在 [NEETnina/dsh-model-master](https://github.com/NEETnina/dsh-model-master)。
 > 完整改造清单见 [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md#fork-改造记录cuilla-ui-fork)。
 
+## [1.3.5] — 2026-12-28
+
+**适配 DSH 0.4.0-rc.1**：Cordis 关联服务键名由 `.` 改为 `:`（`remote.session` → `remote:session`），
+`client.js` 两处 `inject` 声明与一处 `ctx.get()` 同步迁移；`engines.dsh` 与
+`peerDependencies.@deepseek-ai/dsh` 下界更新为 `>=0.4.0-rc.1`。
+0.4 运行时仍静默兼容旧 `.` 键名，此为提前迁移，避免后续破坏性发布失效。
+
+> 本包以 `@cuillaui/dsh-model-master` 发布，profile 挂载名须与之一致；本机仍挂
+> unscoped `dsh-model-master` 时，请使用独立的本机副本，不要直接覆盖。
 ## [1.3.4] — 2026-12-16
 
 **修复改名后「启用无效果」**：早上为发 npm 把包名从 `dsh-model-master` 改为 `@cuillaui/dsh-model-master`，只改了 `package.json`，没同步 client 模块的 `id`，也没有同步 bundle patch 的 `name`。DSH 按包名匹配 client 模块，id 不一致导致前端代码从不加载——装了、启用了、重启了都没效果。

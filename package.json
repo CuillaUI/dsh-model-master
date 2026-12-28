@@ -1,7 +1,7 @@
 {
   "name": "@cuillaui/dsh-model-master",
-  "version": "1.3.4",
-  "comment:version": "1.3.4：修复 npm 改名 @cuillaui/dsh-model-master 后 client.js 的 module id 未同步导致前端不加载（name 与 client id 统一为 scope 名，与 ponytail 全 scope 自洽模式一致）；1.3.3：修复右键菜单打不开——删除关闭 effect 里的 contextmenu 监听（它会跟打开事件冲突，后者覆盖前者导致菜单永远 null）",
+  "version": "1.3.5",
+  "comment:version": "1.3.5：适配 DSH 0.4.0-rc.1（Cordis 关联服务键 remote.session → remote:session，engines.dsh 与 peerDependencies 下界升至 >=0.4.0-rc.1）；1.3.4：修复 npm 改名 @cuillaui/dsh-model-master 后 client.js 的 module id 未同步导致前端不加载（name 与 client id 统一为 scope 名，与 ponytail 全 scope 自洽模式一致）；1.3.3：修复右键菜单打不开——删除关闭 effect 里的 contextmenu 监听（它会跟打开事件冲突，后者覆盖前者导致菜单永远 null）",
   "description": "dsh-model-master（模型选择大师）for DeepSeek Harness — 15-language UI (top-15 world languages) — 保留 DSH 原生模型按钮与菜单，在原版狭小下拉列表即将弹出时无缝接管为 Spotlight 大面板。集成 TTFT/TPS 流式测速（失败如实展示、绝不编造数据）、原生渠道分组、⚡ 智能优选、全球百强榜（点击行搜本机渠道）；内置推理档位 FX（官方菜单推理等级行滑条 + 档位切换芯片能量闪动）；原生模型位被其它插件占用时自动出现工具行备用入口（防顶掉）。",
   "icon": "./icon-256.png",
   "type": "module",
@@ -60,10 +60,10 @@
   ],
   "engines": {
     "node": ">=20.0.0",
-    "dsh": ">=0.3.0-rc.1"
+    "dsh": ">=0.4.0-rc.1"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh": ">=0.3.0-rc.1"
+    "@deepseek-ai/dsh": ">=0.4.0-rc.1"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh": {

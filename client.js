@@ -6200,7 +6200,7 @@ window.__ModuleLoader__.load({
               try {
                 const remoteSession =
                   clientCtx?.remote?.session ||
-                  (typeof clientCtx?.get === 'function' ? clientCtx.get('remote.session') : null)
+                  (typeof clientCtx?.get === 'function' ? clientCtx.get('remote:session') : null)
                 if (remoteSession && typeof remoteSession.selectModel === 'function') {
                   res = await remoteSession.selectModel({
                     sessionId,
@@ -6387,7 +6387,7 @@ window.__ModuleLoader__.load({
     // exports below can read it. EffortFX (further down) consumes the same
     // service list; Cordis resolves each service against the *calling* ctx, so
     // `remote` / `remote.session` must appear here as well.
-    const inject = ['slots', 'sessions', 'remote', 'remote.session', 'modelDirectories']
+    const inject = ['slots', 'sessions', 'remote', 'remote:session', 'modelDirectories']
 
     /**
      * Global launcher: the NATIVE composer model chip stays native — we no
@@ -9242,7 +9242,7 @@ window.__ModuleLoader__.load({
        * `new ModelDirectory(this.ctx.remote.session, …)`，访问 `this.ctx.remote.session` 时**要求
        * 调用方**声明过它，否则抛 `cannot get property "remote.session" without inject`。
        * 官方插件的插件级 inject 就是
-       * `["commandUi","locale","sessions","slots","remote","remote.session"]`（逐字核对过）。
+       * `["commandUi","locale","sessions","slots","remote","remote:session"]`（DSH 0.4 关联键改用 `:`；0.4 仍静默兼容旧 `.` 键名，但后续破坏性发布会移除，故提前迁移）。
        *
        * 为什么"以前能用、接管之后才坏"：Resolver 对每个 binding **缓存**目录实例
        * （`live.directories.get(binding)` 命中就直接返回，**根本不碰 `remote.session`**）。
@@ -9253,7 +9253,7 @@ window.__ModuleLoader__.load({
        * 这里刻意**不**注入 locale / theme：多声明一个可能不存在的服务会让 fiber 停在 PENDING；
        * 而 remote / remote.session 是**必然存在**的（`modelDirectories` 自己就静态依赖它们）。
        */
-      var inject = ['slots', 'sessions', 'remote', 'remote.session', 'modelDirectories']
+      var inject = ['slots', 'sessions', 'remote', 'remote:session', 'modelDirectories']
 
       /* ── 插件接线 ────────────────────────────────────────────────────────── */
 
